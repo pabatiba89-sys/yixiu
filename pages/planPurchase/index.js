@@ -130,11 +130,11 @@ const getRuntimePaymentPlatformText = () => {
   return getText(systemInfo.platform || systemInfo.system || systemInfo.model);
 };
 
-const setIfExists = (target, key, value) => {
+const setIfExists = (target, key, value, options = {}) => {
   if (value === undefined || value === null || !getText(value)) return;
 
   if (key === 'platform') {
-    const platform = normalizePaymentPlatform(value);
+    const platform = options.preservePlatform ? getText(value) : normalizePaymentPlatform(value);
 
     if (platform) target[key] = platform;
     return;
@@ -150,7 +150,9 @@ const setIfExists = (target, key, value) => {
 
 const normalizeSignDataObject = (data = {}) => {
   const signData = SIGN_DATA_KEYS.reduce((result, [targetKey, ...sourceKeys]) => {
-    setIfExists(result, targetKey, getFirstValue(data, sourceKeys));
+    setIfExists(result, targetKey, getFirstValue(data, sourceKeys), {
+      preservePlatform: true,
+    });
 
     return result;
   }, {});
@@ -178,7 +180,7 @@ const normalizeSignData = (data = {}) => {
   const rawSignData = getFirstValue(data, ['signData', 'sign_data', 'signDataJson', 'sign_data_json']);
 
   if (typeof rawSignData === 'string') return rawSignData;
-  if (rawSignData && typeof rawSignData === 'object') return JSON.stringify(normalizeSignDataObject(rawSignData));
+  if (rawSignData && typeof rawSignData === 'object') return JSON.stringify(rawSignData);
 
   const signData = normalizeSignDataObject(data);
 
