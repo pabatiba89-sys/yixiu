@@ -1,48 +1,67 @@
 {
-  "pages": ["pages/home/index", "pages/message/index", "pages/my/index"],
+  "pages": [
+    "pages/home/index",
+    "pages/hotTracking/index",
+    "pages/message/index",
+    "pages/my/index",
+    "pages/digitalHuman/index",
+    "pages/aihumanList/index",
+    "pages/imageDigitalHuman/index",
+    "pages/videoChat/index",
+    "pages/aihumanCreate/index",
+    "pages/videoPackaging/index",
+    "pages/coverPackaging/index",
+    "pages/packageSetting/index",
+    "pages/materialManagement/index",
+    "pages/mixVideoProduction/index",
+    "pages/mixVideoSelect/index",
+    "pages/planPurchase/index"
+  ],
   "usingComponents": {
     "t-toast": "tdesign-miniprogram/toast/toast"
   },
+  "plugins": {
+    "WechatSI": {
+      "version": "0.3.5",
+      "provider": "wx069ba97219f66d99"
+    }
+  },
   "subpackages": [
-    {
-      "root": "pages/search",
-      "name": "search",
-      "pages": ["index"]
-    },
-    {
-      "root": "pages/my/info-edit",
-      "name": "edit",
-      "pages": ["index"]
-    },
     {
       "root": "pages/chat",
       "name": "chat",
-      "pages": ["index"]
+      "pages": [
+        "index"
+      ]
     },
     {
       "root": "pages/login",
       "name": "login",
-      "pages": ["login"]
+      "pages": [
+        "login"
+      ]
     },
     {
       "root": "pages/loginCode",
       "name": "loginCode",
-      "pages": ["loginCode"]
+      "pages": [
+        "loginCode"
+      ]
     },
     {
       "root": "pages/dataCenter",
       "name": "dataCenter",
-      "pages": ["index"]
+      "pages": [
+        "index"
+      ]
     },
     {
       "root": "pages/setting",
       "name": "setting",
-      "pages": ["index"]
-    },
-    {
-      "root": "pages/release",
-      "name": "release",
-      "pages": ["index"]
+      "pages": [
+        "index",
+        "agreement"
+      ]
     }
   ],
   "window": {
@@ -50,6 +69,17 @@
     "navigationBarBackgroundColor": "#fff",
     "navigationBarTitleText": "Weixin",
     "navigationBarTextStyle": "black"
+  },
+  "permission": {
+    "scope.camera": {
+      "desc": "用于录制数字人形象视频和授权视频"
+    },
+    "scope.record": {
+      "desc": "用于录制语音并识别成视频文案"
+    },
+    "scope.writePhotosAlbum": {
+      "desc": "用于保存制作完成的视频到本地相册"
+    }
   },
   "tabBar": {
     "custom": true,
@@ -59,8 +89,12 @@
         "text": "首页"
       },
       {
+        "pagePath": "pages/hotTracking/index",
+        "text": "热点跟踪"
+      },
+      {
         "pagePath": "pages/message/index",
-        "text": "消息"
+        "text": "创作"
       },
       {
         "pagePath": "pages/my/index",

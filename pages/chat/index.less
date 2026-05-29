@@ -5,11 +5,12 @@
   box-sizing: border-box;
   height: 100vh;
   font-size: 32rpx;
-  background-color: #fff;
+  color: #06141d;
+  background-color: #eef8f7;
 }
 
 .nav-bar {
-  border-bottom: 1rpx solid #e7e7e7;
+  border-bottom: 1rpx solid #d8e8e6;
 }
 
 .content {
@@ -29,7 +30,7 @@
   justify-content: center;
   align-items: flex-end;
   height: 56rpx;
-  color: #00000066;
+  color: #7c8d92;
   font-size: 24rpx;
   line-height: 40rpx;
 }
@@ -50,14 +51,16 @@
 }
 
 .message.self {
-  border-radius: 24rpx 0 24rpx 24rpx;
+  border-radius: 24rpx 10rpx 24rpx 24rpx;
   margin-left: auto;
-  background-color: #d9e1ff;
+  background-color: #12d6ad;
+  color: #06130d;
 }
 
 .message.other {
-  border-radius: 0 24rpx 24rpx 24rpx;
-  background-color: #f3f3f3;
+  border: 1rpx solid #d8e8e6;
+  border-radius: 10rpx 24rpx 24rpx 24rpx;
+  background-color: rgba(255, 255, 255, 0.92);
 }
 
 .loading {
@@ -81,8 +84,9 @@
   align-items: center;
   gap: 24rpx;
   padding: 24rpx 24rpx calc(env(safe-area-inset-bottom) + 24rpx);
-  border-top: 1rpx solid #e7e7e7;
-  background-color: #ffffff;
+  border-top: 1rpx solid #d8e8e6;
+  background-color: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -10rpx 28rpx rgba(7, 42, 48, 0.08);
 }
 
 .input {
@@ -90,9 +94,9 @@
   flex-grow: 1;
   height: 80rpx;
   padding: 16rpx 32rpx;
-  border-radius: 40rpx;
-  border: 1rpx solid #dcdcdc;
-  background: #f3f3f3;
+  border-radius: 999rpx;
+  border: 1rpx solid #d8e8e6;
+  background: #f4fbfa;
   line-height: 48rpx;
 }
 

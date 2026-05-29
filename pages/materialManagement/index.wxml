@@ -1,0 +1,159 @@
+<t-navbar title="素材管理" left-arrow />
+
+<view class="material-page">
+  <view class="material-page__header">
+    <view>
+      <view class="material-page__title">素材管理</view>
+      <view class="material-page__desc">管理图片和视频素材，支持批量上传与预览</view>
+    </view>
+    <view class="material-page__actions">
+      <t-button
+        wx:if="{{list.length && !isSelecting}}"
+        icon="check-circle"
+        size="medium"
+        theme="light"
+        disabled="{{isUploading || isDeleting}}"
+        bind:tap="enterSelectMode"
+      >
+        管理
+      </t-button>
+      <t-button
+        wx:if="{{isSelecting}}"
+        size="medium"
+        theme="light"
+        disabled="{{isDeleting}}"
+        bind:tap="cancelSelection"
+      >
+        取消
+      </t-button>
+      <t-button
+        icon="upload"
+        size="medium"
+        theme="primary"
+        loading="{{isUploading}}"
+        disabled="{{isDeleting}}"
+        bind:tap="chooseMaterials"
+      >
+        上传
+      </t-button>
+    </view>
+  </view>
+
+  <view class="material-page__rules">
+    <view class="material-page__rule">
+      <view class="material-page__rule-title">视频</view>
+      <view class="material-page__rule-text">mp4 / mov，h264 / HEVC(h265)，10～60fps，时长 &lt; 60 秒，单边 &lt; 2000px，单个 &lt; 500MB</view>
+    </view>
+  </view>
+
+  <view wx:if="{{uploadProgressText}}" class="material-page__uploading">
+    <t-icon name="upload" size="32rpx" color="#12d6ad" />
+    <text>{{uploadProgressText}}</text>
+  </view>
+
+  <view wx:if="{{uploadFailures.length}}" class="material-page__upload-failures">
+    <view class="material-page__upload-failures-head">
+      <view class="material-page__upload-failures-title">上传失败原因</view>
+      <view class="material-page__upload-failures-count">{{uploadFailures.length}} 个</view>
+    </view>
+    <view wx:for="{{uploadFailures}}" wx:key="id" class="material-page__upload-failure">
+      <view class="material-page__upload-failure-name">{{item.name}}</view>
+      <view class="material-page__upload-failure-reason">{{item.reason}}</view>
+    </view>
+  </view>
+
+  <block wx:if="{{isLoading}}">
+    <view class="material-page__state">
+      <view class="material-page__state-title">素材加载中</view>
+      <view class="material-page__state-desc">正在同步素材列表</view>
+    </view>
+  </block>
+
+  <block wx:elif="{{list.length}}">
+    <view class="material-page__grid {{isSelecting ? 'material-page__grid--manage' : ''}}">
+      <view
+        wx:for="{{list}}"
+        wx:key="id"
+        class="material-page__item {{item.selected ? 'is-selected' : ''}}"
+        hover-class="material-page__item--hover"
+        data-index="{{index}}"
+        bind:tap="previewMaterial"
+        bindlongpress="toggleMaterialSelection"
+      >
+        <view class="material-page__media">
+          <image wx:if="{{item.coverUrl}}" src="{{item.coverUrl}}" mode="aspectFill" webp="{{true}}" />
+          <video
+            wx:elif="{{item.type === 'video' && item.url}}"
+            class="material-page__video-thumb"
+            src="{{item.url}}"
+            controls="{{false}}"
+            muted="{{true}}"
+            autoplay="{{false}}"
+            loop="{{false}}"
+            initial-time="0.1"
+            object-fit="cover"
+            show-center-play-btn="{{false}}"
+            show-play-btn="{{false}}"
+            show-fullscreen-btn="{{false}}"
+            enable-progress-gesture="{{false}}"
+            data-index="{{index}}"
+            catchtap="previewMaterial"
+          />
+          <view wx:else class="material-page__placeholder">
+            <t-icon name="{{item.type === 'video' ? 'play-circle' : 'image'}}" size="56rpx" color="#7c8d92" />
+          </view>
+          <view wx:if="{{item.type === 'video'}}" class="material-page__play">
+            <t-icon name="play-circle" size="46rpx" color="#fff" />
+          </view>
+          <view class="material-page__type">{{item.typeName}}</view>
+          <view
+            wx:if="{{isSelecting}}"
+            class="material-page__select-mark {{item.selected ? 'is-selected' : ''}}"
+            data-index="{{index}}"
+            catchtap="toggleMaterialSelection"
+          >
+            <t-icon wx:if="{{item.selected}}" name="check" size="26rpx" color="#fff" />
+          </view>
+        </view>
+        <view class="material-page__body">
+          <view class="material-page__item-head">
+            <view class="material-page__item-title">{{item.title}}</view>
+            <t-tag size="small" theme="{{item.type === 'video' ? 'primary' : 'success'}}" variant="light">
+              {{item.typeName}}
+            </t-tag>
+          </view>
+          <view class="material-page__meta">{{item.metaText || '暂无素材信息'}}</view>
+        </view>
+      </view>
+      <view wx:if="{{isLoadingMore}}" class="material-page__loading-more">加载更多中</view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="material-page__state">
+      <view class="material-page__state-title">{{errorText || '暂无素材'}}</view>
+      <view class="material-page__state-desc">
+        {{errorText ? '下拉页面可重新刷新列表' : '点击上传，添加图片或视频素材'}}
+      </view>
+      <t-button wx:if="{{errorText}}" theme="primary" size="medium" bind:tap="loadList">重试</t-button>
+      <t-button wx:else theme="primary" size="medium" bind:tap="chooseMaterials">上传素材</t-button>
+    </view>
+  </block>
+
+  <view wx:if="{{isSelecting}}" class="material-page__delete-bar">
+    <view>
+      <view class="material-page__delete-title">已选择 {{selectedCount}} 个素材</view>
+      <view class="material-page__delete-desc">可继续下滑加载更多素材</view>
+    </view>
+    <t-button
+      icon="delete"
+      size="medium"
+      theme="danger"
+      loading="{{isDeleting}}"
+      disabled="{{!selectedCount || isDeleting}}"
+      bind:tap="deleteSelectedMaterials"
+    >
+      删除
+    </t-button>
+  </view>
+</view>

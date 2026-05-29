@@ -1,6 +1,10 @@
 @import '/variable.less';
 
 .home-navbar {
+  --td-navbar-bg-color: @bg-color;
+  --td-navbar-color: @gy1;
+  --td-navbar-title-font-weight: 600;
+
   .t-navbar {
     &__left {
       margin-left: 12rpx;
@@ -9,6 +13,7 @@
 
   &__icon {
     padding: 12rpx;
+    color: @gy1;
   }
 
   &__left {
@@ -19,6 +24,8 @@
     .t-search {
       --td-search-height: 64rpx;
       --td-search-font-size: @font-size-mini;
+      --td-search-bg-color: @surface-muted;
+      --td-search-border-radius: @pill-radius;
       width: 375rpx;
 
       .t-icon {

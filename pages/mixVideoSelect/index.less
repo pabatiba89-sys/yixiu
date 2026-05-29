@@ -1,0 +1,226 @@
+@import '/variable.less';
+
+.mix-select {
+  min-height: 100vh;
+  padding: 30rpx 28rpx 56rpx;
+  background: linear-gradient(180deg, rgba(231, 251, 242, 0.58) 0, rgba(245, 246, 244, 0) 340rpx), @bg-color;
+  box-sizing: border-box;
+
+  &__header {
+    margin-bottom: 28rpx;
+  }
+
+  &__title {
+    color: @gy1;
+    font-size: 40rpx;
+    font-weight: 650;
+    line-height: 56rpx;
+  }
+
+  &__desc {
+    margin-top: 6rpx;
+    color: @gy3;
+    font-size: 24rpx;
+    line-height: 36rpx;
+  }
+
+  &__voice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18rpx;
+  }
+
+  &__voice {
+    display: flex;
+    align-items: center;
+    gap: 18rpx;
+    padding: 22rpx;
+    border: 1rpx solid rgba(7, 42, 48, 0.05);
+    border-radius: @card-radius;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: @card-shadow;
+  }
+
+  &__voice.is-active {
+    border-color: rgba(18, 214, 173, 0.35);
+    background: @brand7-light;
+  }
+
+  &__voice-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72rpx;
+    height: 72rpx;
+    border-radius: 36rpx;
+    background: @brand7-light;
+    overflow: hidden;
+    flex: 0 0 auto;
+  }
+
+  &__voice.is-active &__voice-icon {
+    background: @brand7-normal;
+  }
+
+  &__voice-image {
+    width: 100%;
+    height: 100%;
+  }
+
+  &__voice-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__voice-title {
+    color: @gy1;
+    font-size: 28rpx;
+    font-weight: 650;
+    line-height: 40rpx;
+  }
+
+  &__voice-desc {
+    margin-top: 4rpx;
+    color: @gy3;
+    font-size: 23rpx;
+    line-height: 34rpx;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24rpx;
+  }
+
+  &__grid--material {
+    padding-bottom: 128rpx;
+  }
+
+  &__card {
+    overflow: hidden;
+    border: 2rpx solid transparent;
+    border-radius: @card-radius;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: @card-shadow;
+  }
+
+  &__card.is-active {
+    border-color: @brand7-normal;
+  }
+
+  &__media {
+    position: relative;
+    height: 0;
+    padding-top: 177.7778%;
+    background: @surface-muted;
+
+    image,
+    video,
+    .mix-select__placeholder {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  &__play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58rpx;
+    height: 58rpx;
+    border-radius: 50%;
+    background: rgba(7, 42, 48, 0.42);
+    transform: translate(-50%, -50%);
+  }
+
+  &__media--material {
+    padding-top: 100%;
+  }
+
+  &__placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__mark {
+    position: absolute;
+    top: 14rpx;
+    right: 14rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48rpx;
+    height: 48rpx;
+    border-radius: 24rpx;
+    background: @brand7-normal;
+  }
+
+  &__material-type {
+    position: absolute;
+    right: 12rpx;
+    bottom: 12rpx;
+    padding: 4rpx 12rpx;
+    border-radius: 999rpx;
+    background: rgba(7, 42, 48, 0.68);
+    color: #fff;
+    font-size: 20rpx;
+    line-height: 28rpx;
+  }
+
+  &__card-title {
+    padding: 18rpx;
+    color: @gy1;
+    font-size: 27rpx;
+    font-weight: 650;
+    line-height: 38rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__state {
+    padding: 120rpx 40rpx;
+    border-radius: @card-radius;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: @card-shadow;
+    text-align: center;
+  }
+
+  &__state-title {
+    color: @gy1;
+    font-size: 30rpx;
+    font-weight: 650;
+    line-height: 44rpx;
+  }
+
+  &__state-desc,
+  &__loading-more {
+    margin-top: 12rpx;
+    color: @gy3;
+    font-size: 25rpx;
+    line-height: 38rpx;
+  }
+
+  &__loading-more {
+    padding: 24rpx 0;
+    text-align: center;
+  }
+
+  &__footer {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 -10rpx 28rpx rgba(7, 42, 48, 0.08);
+    box-sizing: border-box;
+  }
+}

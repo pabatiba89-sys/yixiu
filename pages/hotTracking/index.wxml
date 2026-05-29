@@ -1,0 +1,78 @@
+<view class="hot-home">
+  <view class="hot-home__safe-top" />
+
+  <t-pull-down-refresh
+    value="{{enable}}"
+    bind:refresh="onRefresh"
+    loadingTexts="{{['下拉刷新', '松手刷新', '正在刷新', '刷新完成']}}"
+  >
+    <view class="hot-home__shell">
+      <view class="hot-home__nav">
+        <view class="hot-home__nav-title-row">
+          <view class="hot-home__nav-title">热点跟踪</view>
+          <view class="hot-home__nav-badge">{{activeCategoryLabel}}</view>
+        </view>
+      </view>
+
+      <scroll-view scroll-x class="hot-home__category-scroll" show-scrollbar="{{false}}">
+        <view class="hot-home__category-row">
+          <view
+            wx:for="{{categories}}"
+            wx:key="key"
+            class="hot-home__category {{item.key === activeCategory ? 'hot-home__category--active' : ''}}"
+            hover-class="hot-home__category--hover"
+            data-category="{{item.key}}"
+            data-request-category="{{item.requestValue}}"
+            bind:tap="onCategoryTap"
+          >
+            <text class="hot-home__category-icon">{{item.icon}}</text>
+            <text class="hot-home__category-text">{{item.label}}</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="hot-home__board-list">
+        <view wx:for="{{visibleBoards}}" wx:for-item="board" wx:key="id" class="hot-home__board">
+          <view class="hot-home__board-head">
+            <view class="hot-home__board-title-wrap">
+              <text class="hot-home__board-icon">{{board.icon}}</text>
+              <view>
+                <view class="hot-home__board-title">{{board.title}}</view>
+              </view>
+            </view>
+          </view>
+
+          <view class="hot-home__topic-list">
+            <view
+              wx:for="{{board.items}}"
+              wx:for-item="topic"
+              wx:key="id"
+              class="hot-home__topic"
+              hover-class="hot-home__topic--hover"
+              data-url="{{topic.url}}"
+              data-title="{{topic.title}}"
+              data-summary="{{topic.summary}}"
+              data-category="{{board.category}}"
+              bind:tap="onTopicTap"
+            >
+              <view class="hot-home__topic-rank hot-home__topic-rank--{{topic.rank < 4 ? topic.rank : 'normal'}}">
+                {{topic.rank}}
+              </view>
+              <view class="hot-home__topic-main">
+                <view class="hot-home__topic-title-row">
+                  <view class="hot-home__topic-title">{{topic.title}}</view>
+                  <view wx:if="{{topic.heatLabel}}" class="hot-home__topic-heat">🔥{{topic.heatLabel}}</view>
+                </view>
+                <view wx:if="{{topic.summary}}" class="hot-home__topic-summary">{{topic.summary}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{!visibleBoards.length}}" class="hot-home__empty">暂无热榜数据</view>
+      </view>
+    </view>
+  </t-pull-down-refresh>
+</view>
+
+<t-message id="t-message" />

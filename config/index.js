@@ -1,6 +1,4 @@
-/** 是否使用mock代替api返回 */
-export const config = {
-  useMock: true,
-};
+import rootConfig, { API_BASE_URL, APP_VERSION, buildApiUrl, config } from '../config.js';
 
-export default { config };
+export { API_BASE_URL, APP_VERSION, buildApiUrl, config };
+export default rootConfig;

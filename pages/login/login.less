@@ -1,74 +1,181 @@
 .login {
+  min-height: 100vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, rgba(231, 251, 242, 0.72) 0, rgba(245, 246, 244, 0) 420rpx), #eef8f7;
+
+  &__hero {
+    padding: 88rpx 40rpx 118rpx;
+    background: transparent;
+    box-sizing: border-box;
+  }
+
+  &__logo {
+    width: 56rpx;
+    height: 56rpx;
+  }
+
+  &__brand-row {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    margin-bottom: 44rpx;
+  }
+
+  &__brand-name {
+    color: #06141d;
+    font-size: 30rpx;
+    font-weight: 650;
+    line-height: 44rpx;
+  }
+
   &__title {
-    color: rgba(0, 0, 0, 0.9);
-    font-size: 56rpx;
-    font-weight: 600;
+    max-width: 560rpx;
+    color: #06141d;
+    font-size: 54rpx;
+    font-weight: 650;
     line-height: 72rpx;
-    padding: 16rpx 32rpx 40rpx;
   }
 
-  &__input {
-    .input-label {
-      display: flex;
-      padding-right: 32rpx;
-      box-sizing: border-box;
-      border-right: 1rpx solid #e7e7e7;
-    }
-
-    .input-icon {
-      margin-left: 8rpx;
-    }
+  &__desc {
+    max-width: 600rpx;
+    margin-top: 24rpx;
+    color: #51646b;
+    font-size: 28rpx;
+    line-height: 44rpx;
   }
 
-  &__tips {
-    color: rgba(0, 0, 0, 0.4);
+  &__tag-row {
+    display: flex;
+    gap: 16rpx;
+    margin-top: 36rpx;
+  }
+
+  &__tag {
+    height: 48rpx;
+    padding: 0 18rpx;
+    border: 1rpx solid rgba(18, 214, 173, 0.18);
+    border-radius: 999rpx;
+    background: #ddfbf4;
+    color: #00a884;
+    font-size: 22rpx;
+    line-height: 48rpx;
+  }
+
+  &__content {
+    margin-top: -70rpx;
+    padding: 0 32rpx 64rpx;
+    box-sizing: border-box;
+  }
+
+  &__panel {
+    padding: 36rpx 32rpx 32rpx;
+    border: 1rpx solid rgba(7, 42, 48, 0.06);
+    border-radius: 32rpx;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 18rpx 50rpx rgba(7, 42, 48, 0.08);
+    box-sizing: border-box;
+  }
+
+  &__panel-title {
+    margin-bottom: 28rpx;
+    color: #06141d;
+    font-size: 32rpx;
+    font-weight: 650;
+    line-height: 48rpx;
+  }
+
+  &__profile-row {
+    display: flex;
+    align-items: center;
+    gap: 24rpx;
+    padding: 24rpx;
+    border: 1rpx solid #d8e8e6;
+    border-radius: 24rpx;
+    background: #f4fbfa;
+  }
+
+  &__profile-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__profile-title {
+    color: #06141d;
+    font-size: 28rpx;
+    font-weight: 650;
+    line-height: 42rpx;
+  }
+
+  &__profile-note {
+    margin-top: 4rpx;
+    color: #7c8d92;
     font-size: 24rpx;
-    font-style: normal;
-    font-weight: 400;
+    line-height: 36rpx;
+  }
+
+  &__avatar-button {
+    width: 112rpx;
+    height: 112rpx;
+    margin: 0;
+    padding: 0;
+    border-radius: 56rpx;
+    background: #e9f6f4;
+    overflow: hidden;
+
+    &::after {
+      border: 0;
+    }
+  }
+
+  &__avatar,
+  &__avatar-placeholder {
+    width: 112rpx;
+    height: 112rpx;
+  }
+
+  &__avatar-placeholder {
+    color: #8b95a5;
+    font-size: 24rpx;
+    line-height: 112rpx;
+    text-align: center;
+  }
+
+  &__field {
+    margin-top: 24rpx;
+    padding: 20rpx 24rpx;
+    border: 1rpx solid #d8e8e6;
+    border-radius: 24rpx;
+    background: #f4fbfa;
+  }
+
+  &__field-label {
+    margin-bottom: 4rpx;
+    color: #7c8d92;
+    font-size: 24rpx;
+    line-height: 36rpx;
+  }
+
+  &__agreement {
+    display: flex;
+    align-items: flex-start;
+    gap: 8rpx;
+    margin-top: 24rpx;
+  }
+
+  &__agreement-text {
+    flex: 1;
+    color: #687066;
+    font-size: 24rpx;
     line-height: 40rpx;
-    margin: 24rpx 32rpx 32rpx;
+  }
+
+  &__agreement-link {
+    color: #00a884;
+    font-weight: 700;
   }
 
   &__button {
-    margin: 0 32rpx;
-  }
-
-  &__password--forget {
-    display: flex;
-    font-size: 24rpx;
-    align-items: center;
-    margin: 32rpx;
-    line-height: 40rpx;
-  }
-
-  &__others {
-    margin: 64rpx 32rpx auto 32rpx;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    &-label {
-      min-width: 96rpx;
-      color: rgba(0, 0, 0, 0.6);
-      font-size: 24rpx;
-      line-height: 40rpx;
-    }
-
-    &-buttons {
-      flex: 1;
-      margin-left: 32rpx;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-
-      .button {
-        margin: 0 !important;
-
-        &:not(:last-child) {
-          margin-right: 32rpx !important;
-        }
-      }
-    }
+    margin-top: 32rpx;
   }
 
   // 覆盖组件样式

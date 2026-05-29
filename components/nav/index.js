@@ -18,6 +18,11 @@ Component({
         isSidebar: true,
       },
       {
+        title: '热点跟踪',
+        url: 'pages/hotTracking/index',
+        isSidebar: true,
+      },
+      {
         title: '搜索页',
         url: 'pages/search/index',
         isSidebar: false,

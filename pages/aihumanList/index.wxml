@@ -1,0 +1,380 @@
+<t-navbar title="{{title}}" left-arrow />
+
+<view class="aihuman-list">
+  <block wx:if="{{type === 'video'}}">
+    <block wx:if="{{mode === 'detail'}}">
+      <view class="aihuman-list__header aihuman-list__header--plain">
+        <view class="aihuman-list__back" bind:tap="backToVideoList">
+          <t-icon name="chevron-left" size="34rpx" color="#12d6ad" />
+          <text>返回列表</text>
+        </view>
+        <view class="aihuman-list__detail-actions">
+          <t-button
+            disabled="{{!detailItem.videoUrl || isSavingVideo || isPublishingVideo}}"
+            loading="{{isSavingVideo}}"
+            icon="download"
+            size="medium"
+            theme="primary"
+            bind:tap="saveDetailVideo"
+          >
+            保存视频
+          </t-button>
+          <t-button
+            wx:if="{{detailItem.canPublish}}"
+            disabled="{{!detailItem.videoUrl || !detailItem.publishId || isSavingVideo || isPublishingVideo}}"
+            loading="{{isPublishingVideo}}"
+            icon="upload"
+            size="medium"
+            theme="light"
+            bind:tap="openPublishPanel"
+          >
+            发布
+          </t-button>
+          <t-button
+            wx:if="{{detailItem.canRemake}}"
+            disabled="{{isSavingVideo || isPublishingVideo}}"
+            icon="replay"
+            size="medium"
+            theme="primary"
+            bind:tap="remakeDetailVideo"
+          >
+            重新制作
+          </t-button>
+        </view>
+      </view>
+      <view class="aihuman-list__ai-notice">
+        <text class="aihuman-list__ai-badge">AI生成视频</text>
+        <text>本视频由人工智能辅助生成，请核验内容后保存或发布</text>
+      </view>
+
+      <view class="aihuman-list__detail">
+        <video
+          wx:if="{{detailItem.videoUrl}}"
+          class="aihuman-list__detail-video"
+          src="{{detailItem.videoUrl}}"
+          controls="{{true}}"
+          object-fit="contain"
+        />
+        <image
+          wx:elif="{{detailItem.coverUrl}}"
+          class="aihuman-list__detail-cover"
+          src="{{detailItem.coverUrl}}"
+          mode="aspectFit"
+        />
+        <view wx:else class="aihuman-list__detail-empty">
+          <t-icon name="video" size="72rpx" color="#7c8d92" />
+          <view>视频尚未生成</view>
+        </view>
+
+        <view class="aihuman-list__detail-body">
+          <view class="aihuman-list__detail-head">
+            <view class="aihuman-list__detail-title">{{detailItem.title}}</view>
+            <view class="aihuman-list__record-ai-badge">AI生成</view>
+            <t-tag size="small" theme="{{detailItem.statusTheme}}" variant="light">{{detailItem.statusText}}</t-tag>
+          </view>
+          <view class="aihuman-list__detail-row">
+            <text>话题</text>
+            <text>{{detailItem.topic || '-'}}</text>
+          </view>
+          <view class="aihuman-list__detail-row">
+            <text>形象</text>
+            <text>{{detailItem.humanName || '-'}}</text>
+          </view>
+          <view class="aihuman-list__detail-row">
+            <text>声音</text>
+            <text>{{detailItem.voiceName || '-'}}</text>
+          </view>
+          <view class="aihuman-list__detail-row">
+            <text>视频包装模板</text>
+            <text>{{detailItem.videoTemplateName || '-'}}</text>
+          </view>
+          <view class="aihuman-list__detail-row">
+            <text>视频封面模板</text>
+            <text>{{detailItem.coverTemplateName || '-'}}</text>
+          </view>
+          <view wx:if="{{detailItem.createdAt}}" class="aihuman-list__detail-row">
+            <text>创建时间</text>
+            <text>{{detailItem.createdAt}}</text>
+          </view>
+          <view wx:if="{{detailItem.creatorText}}" class="aihuman-list__detail-row">
+            <text>创建人</text>
+            <text>{{detailItem.creatorText}}</text>
+          </view>
+          <view wx:if="{{detailItem.taskId}}" class="aihuman-list__detail-row">
+            <text>任务 ID</text>
+            <text>{{detailItem.taskId}}</text>
+          </view>
+          <view wx:if="{{detailItem.failureReason}}" class="aihuman-list__failure aihuman-list__failure--detail">
+            失败原因：{{detailItem.failureReason}}
+          </view>
+          <view class="aihuman-list__script-card">
+            <view class="aihuman-list__script-title">文案</view>
+            <view class="aihuman-list__script-content">{{detailItem.script || '暂无文案'}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="aihuman-list__header">
+        <view class="aihuman-list__intro">
+          <view class="aihuman-list__page-title">{{title}}</view>
+          <view class="aihuman-list__page-desc">查看数字人口播视频生成记录和成片状态</view>
+        </view>
+        <t-button icon="add" size="medium" theme="primary" bind:tap="onAddTap">制作</t-button>
+      </view>
+      <view class="aihuman-list__ai-notice">
+        <text class="aihuman-list__ai-badge">AI生成视频</text>
+        <text>列表内视频由人工智能辅助生成，请核验内容后使用</text>
+      </view>
+
+      <view wx:if="{{isLoading}}" class="aihuman-list__state">
+        <view class="aihuman-list__state-title">列表加载中</view>
+        <view class="aihuman-list__state-desc">正在同步视频制作记录</view>
+      </view>
+
+      <view wx:elif="{{list.length}}" class="aihuman-list__video-list">
+        <view
+          wx:for="{{list}}"
+          wx:key="id"
+          class="aihuman-list__video-record"
+          hover-class="aihuman-list__video-record--hover"
+          data-index="{{index}}"
+          bind:tap="openVideoDetail"
+        >
+          <view class="aihuman-list__video-media">
+            <image wx:if="{{item.coverUrl}}" src="{{item.coverUrl}}" mode="aspectFill" />
+            <t-icon wx:else name="play-circle" size="56rpx" color="#12d6ad" />
+          </view>
+          <view class="aihuman-list__video-body">
+            <view class="aihuman-list__video-head">
+              <view class="aihuman-list__video-title">{{item.title}}</view>
+              <view class="aihuman-list__record-ai-badge">AI生成</view>
+              <t-tag size="small" theme="{{item.statusTheme}}" variant="light">{{item.statusText}}</t-tag>
+            </view>
+            <view class="aihuman-list__video-meta">{{item.metaText}}</view>
+            <view wx:if="{{item.templateText}}" class="aihuman-list__video-meta">{{item.templateText}}</view>
+            <view wx:if="{{item.creatorText}}" class="aihuman-list__video-meta">创建人：{{item.creatorText}}</view>
+            <view wx:if="{{item.topic}}" class="aihuman-list__video-meta">话题：{{item.topic}}</view>
+            <view class="aihuman-list__video-script">{{item.script || '暂无文案摘要'}}</view>
+            <view wx:if="{{item.failureReason}}" class="aihuman-list__failure aihuman-list__failure--video">
+              失败原因：{{item.failureReason}}
+            </view>
+            <view wx:if="{{item.createdAt}}" class="aihuman-list__video-time">{{item.createdAt}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:else class="aihuman-list__state">
+        <view class="aihuman-list__state-title">{{errorText || emptyText}}</view>
+        <view class="aihuman-list__state-desc">
+          {{errorText ? '下拉页面可重新刷新列表' : '点击制作，提交第一条数字人口播视频'}}
+        </view>
+        <t-button theme="primary" size="medium" bind:tap="onAddTap">开始制作</t-button>
+      </view>
+    </block>
+  </block>
+
+  <block wx:else>
+    <view class="aihuman-list__summary">
+      <view class="aihuman-list__summary-head">
+        <view class="aihuman-list__summary-title">{{title}}</view>
+        <view wx:if="{{!isCommon}}" class="aihuman-list__summary-add" bind:tap="onAddTap">
+          <t-icon name="add" size="32rpx" color="#12d6ad" />
+          <text class="aihuman-list__summary-add-text">添加</text>
+        </view>
+      </view>
+      <view class="aihuman-list__summary-desc">
+        {{summaryDesc}}
+      </view>
+    </view>
+
+    <view wx:if="{{isLoading}}" class="aihuman-list__state">
+      <view class="aihuman-list__state-title">列表加载中</view>
+      <view class="aihuman-list__state-desc">正在同步最新记录</view>
+    </view>
+
+    <view wx:elif="{{list.length}}" class="aihuman-list__items">
+      <view wx:for="{{list}}" wx:key="id" class="aihuman-list__item" hover-class="aihuman-list__item--hover">
+        <view class="aihuman-list__item-head">
+          <image wx:if="{{type === 'human' && item.coverUrl}}" class="aihuman-list__item-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+          <view class="aihuman-list__item-main">
+            <view class="aihuman-list__item-title">{{item.title}}</view>
+            <view class="aihuman-list__item-tags">
+              <t-tag size="small" theme="primary" variant="light">{{item.typeName}}</t-tag>
+              <t-tag size="small" theme="{{item.statusTheme}}" variant="light">{{item.status}}</t-tag>
+            </view>
+          </view>
+          <view wx:if="{{!isCommon}}" class="aihuman-list__item-edit">
+            <t-button
+              size="small"
+              theme="primary"
+              variant="outline"
+              icon="edit"
+              disabled="{{!item.canEdit}}"
+              data-index="{{index}}"
+              bind:tap="openEditPanel"
+            >
+              编辑
+            </t-button>
+          </view>
+        </view>
+        <view wx:if="{{item.failureReason}}" class="aihuman-list__failure">失败原因：{{item.failureReason}}</view>
+        <view wx:if="{{item.taskId}}" class="aihuman-list__task">{{item.idLabel}}：{{item.taskId}}</view>
+        <view wx:if="{{item.desc}}" class="aihuman-list__desc">{{item.desc}}</view>
+      </view>
+      <view wx:if="{{isLoadingMore}}" class="aihuman-list__loading-more">加载更多中</view>
+    </view>
+
+    <view wx:else class="aihuman-list__empty">
+      <view class="aihuman-list__empty-title">{{errorText || emptyText}}</view>
+      <view class="aihuman-list__empty-desc">
+        {{errorText ? '下拉页面可重新刷新列表' : emptyDesc}}
+      </view>
+    </view>
+  </block>
+</view>
+
+<view wx:if="{{editPanelVisible}}" class="aihuman-edit">
+  <view class="aihuman-edit__mask" catchtap="closeEditPanel"></view>
+  <view class="aihuman-edit__sheet" catchtouchmove="noop">
+    <view class="aihuman-edit__handle"></view>
+    <view class="aihuman-edit__head">
+      <view>
+        <view class="aihuman-edit__title">{{editType === 'human' ? '编辑形象' : '编辑声音'}}</view>
+        <view class="aihuman-edit__desc">{{editType === 'human' ? '更新名称和封面' : '更新名称和语速'}}</view>
+      </view>
+      <view class="aihuman-edit__close" catchtap="closeEditPanel">
+        <t-icon name="close" size="36rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <view class="aihuman-edit__field">
+      <view class="aihuman-edit__label">{{editType === 'human' ? '形象名称' : '声音名称'}}</view>
+      <input
+        class="aihuman-edit__input"
+        value="{{editName}}"
+        maxlength="30"
+        placeholder="{{editType === 'human' ? '请输入形象名称' : '请输入声音名称'}}"
+        bindinput="onEditNameChange"
+      />
+    </view>
+
+    <view wx:if="{{editType === 'human'}}" class="aihuman-edit__field">
+      <view class="aihuman-edit__label">形象封面</view>
+      <view wx:if="{{editCoverFile}}" class="aihuman-edit__cover">
+        <image src="{{editCoverFile.path}}" mode="aspectFill" />
+        <view class="aihuman-edit__cover-info">
+          <view class="aihuman-edit__cover-title">{{editCoverFile.name || '封面图片'}}</view>
+          <view class="aihuman-edit__cover-desc">{{editCoverFile.metaText}}</view>
+        </view>
+        <t-button size="small" theme="danger" variant="text" icon="delete" bind:tap="removeEditCover" />
+      </view>
+      <view class="aihuman-edit__upload" bind:tap="chooseEditCover">
+        <t-icon name="image" size="42rpx" color="#12d6ad" />
+        <text>{{editCoverFile ? '更换封面' : '上传封面'}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{editType === 'voice'}}" class="aihuman-edit__field">
+      <view class="aihuman-edit__speed-head">
+        <view class="aihuman-edit__label">语速</view>
+        <view class="aihuman-edit__speed-value">{{editSpeed}}x</view>
+      </view>
+      <slider
+        min="0.1"
+        max="1.9"
+        step="0.1"
+        value="{{editSpeed}}"
+        activeColor="#12d6ad"
+        backgroundColor="#dce5dd"
+        bindchange="onEditSpeedChange"
+      />
+    </view>
+
+    <view class="aihuman-edit__actions">
+      <t-button size="large" theme="light" block disabled="{{isSavingEdit}}" bind:tap="closeEditPanel">取消</t-button>
+      <t-button
+        size="large"
+        theme="primary"
+        block
+        loading="{{isSavingEdit}}"
+        disabled="{{!editName || isSavingEdit}}"
+        bind:tap="submitEdit"
+      >
+        保存
+      </t-button>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{publishPanelVisible}}" class="aihuman-publish">
+  <view class="aihuman-publish__mask" catchtap="closePublishPanel"></view>
+  <view class="aihuman-publish__sheet" catchtouchmove="noop">
+    <view class="aihuman-publish__handle"></view>
+    <view class="aihuman-publish__head">
+      <view>
+        <view class="aihuman-publish__title">发布设置</view>
+        <view class="aihuman-publish__desc">{{pendingPublishTitle || '选择账号和发布时间'}}</view>
+      </view>
+      <view class="aihuman-publish__close" catchtap="closePublishPanel">
+        <t-icon name="close" size="36rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <view class="aihuman-publish__section-title">发布账号</view>
+    <scroll-view scroll-y class="aihuman-publish__accounts">
+      <view
+        wx:for="{{publishAccounts}}"
+        wx:key="id"
+        class="aihuman-publish__account {{selectedPublishAccountId === item.id ? 'is-active' : ''}}"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        catchtap="selectPublishAccount"
+      >
+        <view class="aihuman-publish__account-avatar">{{item.shortName}}</view>
+        <view class="aihuman-publish__account-name">{{item.name}}</view>
+        <t-icon
+          wx:if="{{selectedPublishAccountId === item.id}}"
+          name="check-circle-filled"
+          size="34rpx"
+          color="#12d6ad"
+        />
+      </view>
+      <view wx:if="{{isLoadingPublishAccounts}}" class="aihuman-publish__empty">正在加载发布账号...</view>
+      <view wx:elif="{{!publishAccounts.length}}" class="aihuman-publish__empty">暂无可选发布账号</view>
+    </scroll-view>
+
+    <view class="aihuman-publish__section-title">发布时间</view>
+    <view class="aihuman-publish__time-grid">
+      <picker mode="date" value="{{publishDate}}" start="{{publishDate}}" bindchange="onPublishDateChange">
+        <view class="aihuman-publish__time-card">
+          <view class="aihuman-publish__time-label">日期</view>
+          <view class="aihuman-publish__time-value">{{publishDate}}</view>
+        </view>
+      </picker>
+      <picker mode="time" value="{{publishTime}}" bindchange="onPublishTimeChange">
+        <view class="aihuman-publish__time-card">
+          <view class="aihuman-publish__time-label">时间</view>
+          <view class="aihuman-publish__time-value">{{publishTime}}</view>
+        </view>
+      </picker>
+    </view>
+
+    <view class="aihuman-publish__actions">
+      <t-button size="large" theme="light" block disabled="{{isPublishingVideo}}" bind:tap="closePublishPanel">
+        取消
+      </t-button>
+      <t-button
+        size="large"
+        theme="primary"
+        block
+        loading="{{isPublishingVideo}}"
+        disabled="{{!selectedPublishAccountId || !selectedPublishAccount || !publishDate || !publishTime || isPublishingVideo || isLoadingPublishAccounts}}"
+        bind:tap="publishDetailVideo"
+      >
+        确认发布
+      </t-button>
+    </view>
+  </view>
+</view>

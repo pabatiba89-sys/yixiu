@@ -1,75 +1,161 @@
 <t-toast id="t-toast" />
 
 <view class="my">
-  <image class="nav-bg" src="/static/bg_navbar.png" />
-  <nav title-text="我的" />
-  <view class="my-info">
-    <t-cell-group>
-      <t-cell wx:if="{{isLoad}}" bordered="{{false}}">
-        <t-avatar image="{{personalInfo.image}}" slot="left-icon" size="large" />
-        <view class="my-info__person" slot="description">
-          <view class="name">{{personalInfo.name}}</view>
-          <view class="tags">
-            <t-tag class="tag" variant="light" icon="discount">{{personalInfo.star}}</t-tag>
-            <t-tag class="tag" variant="light" icon="location">{{personalInfo.city}}</t-tag>
+  <t-navbar title="我的" />
+
+  <view class="my-hero">
+    <view class="my-hero__profile" wx:if="{{isLoad}}">
+      <t-avatar image="{{personalInfo.image}}" size="132rpx" />
+      <view class="my-hero__body">
+        <view class="my-hero__name-row">
+          <view class="my-hero__name">{{personalInfo.name}}</view>
+        </view>
+        <view class="my-hero__meta">专属 AI 视频工作台</view>
+        <view class="my-hero__tags">
+          <t-tag class="tag" variant="light" icon="discount">{{personalInfo.star}}</t-tag>
+          <t-tag class="tag" variant="light" icon="location">{{personalInfo.city}}</t-tag>
+        </view>
+      </view>
+    </view>
+
+    <view class="my-hero__profile my-hero__profile--guest" wx:if="{{!isLoad}}" bindtap="onLogin">
+      <view class="my-hero__guest-avatar">
+        <t-icon name="user" size="58rpx" color="#00a884" />
+      </view>
+      <view class="my-hero__body">
+        <view class="my-hero__name">请先登录/注册</view>
+        <view class="my-hero__meta">登录后管理形象、声音和视频任务</view>
+      </view>
+      <view class="my-hero__login">登录</view>
+    </view>
+
+    <view class="my-phone" wx:if="{{personalInfo.showPhoneAuth}}">
+      <view class="my-phone__text">
+        <view class="my-phone__title">手机号绑定</view>
+        <view class="my-phone__desc">{{personalInfo.phoneText}}</view>
+      </view>
+      <button
+        class="my-phone__button"
+        open-type="getPhoneNumber"
+        disabled="{{isBindingPhone}}"
+        bindgetphonenumber="onGetPhoneNumber"
+      >
+        <block wx:if="{{isBindingPhone}}">处理中</block>
+        <block wx:if="{{!isBindingPhone}}">{{personalInfo.phoneButtonText}}</block>
+      </button>
+    </view>
+
+    <view class="my-usage" hover-class="my-usage--hover" bindtap="openPlanPurchase">
+      <view class="my-usage__head">
+        <view>
+          <view class="my-usage__title">套餐用量</view>
+          <view class="my-usage__desc">查看剩余额度，按需补充制作次数</view>
+        </view>
+        <view class="my-usage__action">购买套餐</view>
+      </view>
+      <view class="my-usage__grid">
+        <view wx:for="{{personalInfo.planItems}}" wx:for-item="planItem" wx:key="type" class="my-usage__item">
+          <view class="my-usage__item-head">
+            <view class="my-usage__icon">
+              <t-icon name="{{planItem.icon}}" size="34rpx" color="#00a884" />
+            </view>
+            <view class="my-usage__name">{{planItem.name}}</view>
+          </view>
+          <view class="my-usage__numbers">
+            <view class="my-usage__number">
+              <text>{{planItem.remaining}}</text>
+              <text>剩余</text>
+            </view>
+            <view class="my-usage__number">
+              <text>{{planItem.total}}</text>
+              <text>总数</text>
+            </view>
           </view>
         </view>
-        <t-icon slot="right-icon" name="edit" size="40rpx" color="#000000e6" bindtap="onNavigateTo" />
-      </t-cell>
-      <t-cell
-        wx:if="{{!isLoad}}"
-        title="请先登录/注册"
-        bordered="{{false}}"
-        t-class-title="cell-class-title"
-        t-class-center="cell-class-center"
-        bindtap="onLogin"
-      >
-        <t-avatar slot="left-icon" icon="user" size="128rpx" />
-      </t-cell>
-    </t-cell-group>
-    <t-divider t-class="divider-class" />
-    <t-grid t-class="grid-class">
-      <t-grid-item
-        wx:for="{{gridList}}"
-        wx:for-item="gridItem"
+      </view>
+    </view>
+  </view>
+
+  <view class="my-panel my-workbench">
+    <view class="my-panel__head">
+      <view>
+        <view class="my-panel__title">AI 资产工作台</view>
+        <view class="my-panel__desc">从训练到成片，常用能力集中管理</view>
+      </view>
+    </view>
+    <view class="my-workbench__grid">
+      <view
+        wx:for="{{aiManageList}}"
+        wx:for-item="item"
         wx:key="type"
-        text="{{gridItem.name}}"
-        icon="{{gridItem.icon}}"
-        class="grid-item {{gridItem.type === 'all' ? 'split-line' : ''}}"
-        data-data="{{gridItem}}"
-        bindclick="onEleClick"
-      />
-    </t-grid>
-  </view>
-
-  <view class="my-service">
-    <view class="my-service--tips">推荐服务</view>
-    <t-grid column="{{4}}" class="my-service__list">
-      <t-grid-item
-        class="my-service__list-item"
-        wx:for="{{service}}"
-        wx:key="item"
-        text="{{item.name}}"
-        image="{{item.image}}"
-        url="{{item.url}}"
+        class="my-workbench__item"
+        style="--item-color: {{item.color}}"
+        hover-class="my-workbench__item--hover"
         data-data="{{item}}"
-        bindclick="onEleClick"
-      />
-    </t-grid>
+        bind:tap="onEleClick"
+      >
+        <view class="my-workbench__glow"></view>
+        <view class="my-workbench__icon">
+          <t-icon name="{{item.icon}}" size="34rpx" color="{{item.color}}" />
+        </view>
+        <view class="my-workbench__content">
+          <view class="my-workbench__name">{{item.name}}</view>
+          <view class="my-workbench__desc">{{item.desc}}</view>
+        </view>
+        <view class="my-workbench__arrow">
+          <t-icon name="chevron-right" size="30rpx" color="#789093" />
+        </view>
+      </view>
+    </view>
   </view>
 
-  <t-cell-group theme="card">
-    <t-cell
+  <view class="my-panel my-public">
+    <view class="my-panel__head">
+      <view>
+        <view class="my-panel__title">公共资源</view>
+        <view class="my-panel__desc">团队可复用的数字人与配音</view>
+      </view>
+    </view>
+    <view class="my-public__grid">
+      <view
+        wx:for="{{publicResourceList}}"
+        wx:for-item="item"
+        wx:key="type"
+        class="my-public__item"
+        hover-class="my-public__item--hover"
+        data-data="{{item}}"
+        bind:tap="onEleClick"
+      >
+        <view class="my-public__icon">
+          <t-icon name="{{item.icon}}" size="34rpx" color="{{item.color}}" />
+        </view>
+        <view class="my-public__content">
+          <view class="my-public__name">{{item.name}}</view>
+          <view class="my-public__desc">{{item.desc}}</view>
+        </view>
+        <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+      </view>
+    </view>
+  </view>
+
+  <view class="my-panel my-settings">
+    <view
       wx:for="{{settingList}}"
       wx:for-item="item"
       wx:key="type"
-      title="{{item.name}}"
-      url="{{item.url}}"
-      leftIcon="{{item.icon}}"
-      hover
-      arrow
+      class="my-settings__item"
+      hover-class="my-settings__item--hover"
       data-data="{{item}}"
-      bindclick="onEleClick"
-    />
-  </t-cell-group>
+      bind:tap="onEleClick"
+    >
+      <view class="my-settings__icon">
+        <t-icon name="{{item.icon}}" size="32rpx" color="#51646b" />
+      </view>
+      <view class="my-settings__content">
+        <view class="my-settings__name">{{item.name}}</view>
+        <view class="my-settings__desc">{{item.desc}}</view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+    </view>
+  </view>
 </view>

@@ -1,0 +1,377 @@
+@import '/variable.less';
+
+.material-page {
+  min-height: 100vh;
+  padding: 30rpx 28rpx 56rpx;
+  background: linear-gradient(180deg, rgba(231, 251, 242, 0.58) 0, rgba(245, 246, 244, 0) 340rpx), @bg-color;
+  box-sizing: border-box;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22rpx;
+    margin-bottom: 24rpx;
+  }
+
+  &__actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12rpx;
+  }
+
+  &__title {
+    color: @gy1;
+    font-size: 40rpx;
+    font-weight: 650;
+    line-height: 56rpx;
+  }
+
+  &__desc {
+    margin-top: 6rpx;
+    color: @gy3;
+    font-size: 24rpx;
+    line-height: 36rpx;
+  }
+
+  &__uploading {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    margin-bottom: 22rpx;
+    padding: 18rpx 22rpx;
+    border: 1rpx solid rgba(255, 255, 255, 0.82);
+    border-radius: @pill-radius;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), @brand7-light), #ffffff;
+    color: @brand7-active;
+    font-size: 25rpx;
+    font-weight: 600;
+    line-height: 36rpx;
+    box-shadow:
+      0 16rpx 28rpx rgba(18, 214, 173, 0.12),
+      0 3rpx 0 rgba(194, 225, 220, 0.62),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.95);
+  }
+
+  &__upload-failures {
+    margin-bottom: 22rpx;
+    padding: 20rpx 22rpx;
+    border: 1rpx solid rgba(255, 255, 255, 0.78);
+    border-radius: 22rpx;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(228, 77, 94, 0.08)), #ffffff;
+    box-shadow:
+      0 16rpx 30rpx rgba(228, 77, 94, 0.1),
+      0 3rpx 0 rgba(228, 77, 94, 0.12),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.95);
+  }
+
+  &__upload-failures-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+    margin-bottom: 12rpx;
+  }
+
+  &__upload-failures-title {
+    color: @danger-color;
+    font-size: 26rpx;
+    font-weight: 650;
+    line-height: 38rpx;
+  }
+
+  &__upload-failures-count {
+    flex: 0 0 auto;
+    padding: 2rpx 14rpx;
+    border-radius: 999rpx;
+    background: rgba(228, 77, 94, 0.12);
+    color: @danger-color;
+    font-size: 22rpx;
+    font-weight: 600;
+    line-height: 32rpx;
+  }
+
+  &__upload-failure {
+    padding: 14rpx 0;
+    border-top: 1rpx solid rgba(228, 77, 94, 0.14);
+  }
+
+  &__upload-failure-name {
+    color: @gy1;
+    font-size: 24rpx;
+    font-weight: 600;
+    line-height: 36rpx;
+    word-break: break-all;
+  }
+
+  &__upload-failure-reason {
+    margin-top: 4rpx;
+    color: @danger-color;
+    font-size: 23rpx;
+    line-height: 34rpx;
+    word-break: break-word;
+  }
+
+  &__rules {
+    display: flex;
+    flex-direction: column;
+    gap: 12rpx;
+    margin-bottom: 22rpx;
+  }
+
+  &__rule {
+    padding: 18rpx 20rpx;
+    border: 1rpx solid rgba(255, 255, 255, 0.82);
+    border-radius: 22rpx;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(238, 252, 248, 0.86)), #ffffff;
+    box-shadow:
+      0 16rpx 28rpx rgba(7, 42, 48, 0.08),
+      0 3rpx 0 rgba(194, 225, 220, 0.56),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.94);
+  }
+
+  &__rule-title {
+    color: @gy1;
+    font-size: 25rpx;
+    font-weight: 650;
+    line-height: 34rpx;
+  }
+
+  &__rule-text {
+    margin-top: 6rpx;
+    color: @gy3;
+    font-size: 23rpx;
+    line-height: 34rpx;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24rpx;
+    perspective: 900rpx;
+  }
+
+  &__grid--manage {
+    padding-bottom: 170rpx;
+  }
+
+  &__item,
+  &__state {
+    overflow: hidden;
+    border: 1rpx solid rgba(255, 255, 255, 0.82);
+    border-radius: @card-radius;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(238, 252, 248, 0.9)), #ffffff;
+    box-shadow:
+      0 24rpx 46rpx rgba(7, 42, 48, 0.12),
+      0 5rpx 0 rgba(194, 225, 220, 0.58),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.94),
+      inset 0 -8rpx 18rpx rgba(7, 42, 48, 0.035);
+  }
+
+  &__item:active {
+    opacity: 0.86;
+  }
+
+  &__item {
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease,
+      opacity 160ms ease;
+  }
+
+  &__item--hover {
+    opacity: 0.96;
+    box-shadow:
+      0 10rpx 18rpx rgba(7, 42, 48, 0.1),
+      0 1rpx 0 rgba(194, 225, 220, 0.72),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.94);
+    transform: translateY(5rpx) scale(0.985);
+  }
+
+  &__item.is-selected {
+    border-color: rgba(18, 214, 173, 0.72);
+    box-shadow:
+      0 24rpx 44rpx rgba(18, 214, 173, 0.18),
+      0 5rpx 0 rgba(0, 168, 132, 0.28),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.94);
+  }
+
+  &__media {
+    position: relative;
+    width: auto;
+    height: 220rpx;
+    margin: 14rpx 14rpx 0;
+    border: 1rpx solid rgba(255, 255, 255, 0.82);
+    border-radius: 22rpx;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.8), @surface-muted), @surface-muted;
+    box-shadow:
+      0 14rpx 26rpx rgba(7, 42, 48, 0.1),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.78);
+    overflow: hidden;
+
+    image,
+    video {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  &__video-thumb {
+    display: block;
+  }
+
+  &__play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    border-radius: 50%;
+    background: rgba(7, 42, 48, 0.44);
+    transform: translate(-50%, -50%);
+  }
+
+  &__placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__type {
+    position: absolute;
+    right: 12rpx;
+    bottom: 12rpx;
+    padding: 4rpx 12rpx;
+    border-radius: 999rpx;
+    background: rgba(7, 42, 48, 0.68);
+    color: #fff;
+    font-size: 20rpx;
+    line-height: 28rpx;
+  }
+
+  &__select-mark {
+    position: absolute;
+    top: 14rpx;
+    left: 14rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40rpx;
+    height: 40rpx;
+    border: 2rpx solid rgba(255, 255, 255, 0.92);
+    border-radius: 50%;
+    background: rgba(7, 42, 48, 0.36);
+    box-shadow: 0 6rpx 18rpx rgba(7, 42, 48, 0.16);
+    box-sizing: border-box;
+
+    &.is-selected {
+      border-color: @brand7-normal;
+      background: @brand7-normal;
+    }
+  }
+
+  &__body {
+    padding: 20rpx 20rpx 22rpx;
+  }
+
+  &__item-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12rpx;
+  }
+
+  &__item-title {
+    flex: 1;
+    min-width: 0;
+    color: @gy1;
+    font-size: 27rpx;
+    font-weight: 650;
+    line-height: 38rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    min-height: 34rpx;
+    margin-top: 10rpx;
+    color: @gy3;
+    font-size: 23rpx;
+    line-height: 34rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__state {
+    padding: 120rpx 40rpx;
+    text-align: center;
+  }
+
+  &__state-title {
+    color: @gy1;
+    font-size: 30rpx;
+    font-weight: 650;
+    line-height: 44rpx;
+  }
+
+  &__state-desc {
+    margin: 12rpx 0 30rpx;
+    color: @gy3;
+    font-size: 26rpx;
+    line-height: 40rpx;
+  }
+
+  &__loading-more {
+    grid-column: 1 / -1;
+    padding: 24rpx 0;
+    color: @gy3;
+    font-size: 24rpx;
+    line-height: 36rpx;
+    text-align: center;
+  }
+
+  &__delete-bar {
+    position: fixed;
+    left: 28rpx;
+    right: 28rpx;
+    bottom: calc(30rpx + env(safe-area-inset-bottom));
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20rpx;
+    padding: 20rpx 22rpx;
+    border: 1rpx solid rgba(255, 255, 255, 0.82);
+    border-radius: 28rpx;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(238, 252, 248, 0.94)), #ffffff;
+    box-shadow:
+      0 24rpx 60rpx rgba(7, 42, 48, 0.16),
+      0 4rpx 0 rgba(194, 225, 220, 0.58),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.95);
+    box-sizing: border-box;
+  }
+
+  &__delete-title {
+    color: @gy1;
+    font-size: 28rpx;
+    font-weight: 650;
+    line-height: 40rpx;
+  }
+
+  &__delete-desc {
+    margin-top: 4rpx;
+    color: @gy3;
+    font-size: 22rpx;
+    line-height: 32rpx;
+  }
+}

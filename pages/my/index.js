@@ -1,72 +1,405 @@
 import request from '~/api/request';
 import useToastBehavior from '~/behaviors/useToast';
+import { buildApiUrl } from '~/config';
+import { requireLogin } from '~/utils/auth';
+
+const USER_INFO_URL = '/api/user/info';
+const BIND_PHONE_URL = '/api/user/bind_phone_by_code';
+
+const getText = (value) => {
+  if (value === null || value === undefined) return '';
+
+  return `${value}`.trim();
+};
+
+const getPayload = (response = {}) => {
+  const payload = response.data || response;
+
+  return payload.data || payload;
+};
+
+const isPlainObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+
+const stripTeamPhone = (value = {}) => {
+  if (!isPlainObject(value)) return {};
+
+  const result = { ...value };
+
+  delete result.team_phone;
+  delete result.teamPhone;
+  return result;
+};
+
+const formatAvatarUrl = (url) => {
+  if (typeof url !== 'string') return '';
+  if (url.indexOf('/') === 0) return buildApiUrl(url);
+  return url;
+};
+
+const getUserData = (data = {}) => data.user || data.user_info || data.userInfo || data.profile || data;
+
+const getPhoneNumber = (data = {}) => {
+  const user = getUserData(data);
+
+  return (
+    getText(
+      data.phoneNumber ||
+        data.phone_number ||
+        data.mobile ||
+        data.phone ||
+        data.purePhoneNumber ||
+        data.pure_phone_number,
+    ) ||
+    getText(
+      user.phoneNumber ||
+        user.phone_number ||
+        user.mobile ||
+        user.phone ||
+        user.purePhoneNumber ||
+        user.pure_phone_number,
+    )
+  );
+};
+
+const getUserPlan = (data = {}) => data.user_plan || data.userPlan || data.plan || null;
+
+const parseBooleanFlag = (value) => {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value === 1;
+
+  const text = getText(value).toLowerCase();
+
+  if (['true', '1', 'yes', 'y'].indexOf(text) > -1) return true;
+  if (['false', '0', 'no', 'n'].indexOf(text) > -1) return false;
+
+  return null;
+};
+
+const getPhoneBoundFlag = (data = {}) => {
+  const user = getUserData(data);
+  const flags = [
+    data.phoneBound,
+    data.phone_bound,
+    data.isPhoneBound,
+    data.is_phone_bound,
+    data.phoneAuthorized,
+    data.phone_authorized,
+    data.hasPhone,
+    user.phoneBound,
+    user.phone_bound,
+    user.isPhoneBound,
+    user.is_phone_bound,
+    user.phoneAuthorized,
+    user.phone_authorized,
+    user.hasPhone,
+  ];
+  let index = 0;
+
+  while (index < flags.length) {
+    const parsed = parseBooleanFlag(flags[index]);
+
+    if (parsed !== null) return parsed;
+    index += 1;
+  }
+
+  return null;
+};
+
+const isPhoneBound = (info = {}) => Boolean(getPhoneNumber(getUserData(info)) || getPhoneNumber(info) || getPhoneBoundFlag(info));
+
+const EMPTY_PLAN = {
+  ai_human_remaining: 0,
+  ai_human_total: 0,
+  voice_remaining: 0,
+  voice_total: 0,
+  video_remaining: 0,
+  video_total: 0,
+};
+
+const normalizePlan = (plan = {}) => ({
+  ...EMPTY_PLAN,
+  ...(plan || {}),
+});
+
+const formatPlanNumber = (value) => `${Number(value) || 0}`;
+
+const buildPlanItems = (plan = {}) => [
+  {
+    type: 'aiHuman',
+    icon: 'user-avatar',
+    name: '数字人',
+    remaining: formatPlanNumber(plan.ai_human_remaining),
+    total: formatPlanNumber(plan.ai_human_total),
+  },
+  {
+    type: 'voice',
+    icon: 'sound',
+    name: '声音',
+    remaining: formatPlanNumber(plan.voice_remaining),
+    total: formatPlanNumber(plan.voice_total),
+  },
+  {
+    type: 'video',
+    icon: 'video',
+    name: '视频',
+    remaining: formatPlanNumber(plan.video_remaining),
+    total: formatPlanNumber(plan.video_total),
+  },
+];
+
+const maskPhone = (phone = '') => {
+  const value = getText(phone);
+
+  if (value.length < 7) return value;
+
+  return `${value.slice(0, 3)}****${value.slice(-4)}`;
+};
+
+const getPhoneText = (phone, phoneBound) => {
+  if (phone) return maskPhone(phone);
+  if (phoneBound) return '已绑定';
+
+  return '未绑定手机号';
+};
+
+const isPhoneAuthSuccess = (detail = {}) => {
+  const errMsg = getText(detail.errMsg).toLowerCase();
+
+  return errMsg.indexOf('ok') > -1 && Boolean(detail.code || detail.encryptedData || detail.cloudID);
+};
+
+const buildPhoneBindPayload = (detail = {}) => ({
+  code: getText(detail.code),
+  phone_code: getText(detail.code),
+  phoneCode: getText(detail.code),
+  encryptedData: getText(detail.encryptedData),
+  encrypted_data: getText(detail.encryptedData),
+  iv: getText(detail.iv),
+  cloudID: getText(detail.cloudID),
+  cloud_id: getText(detail.cloudID),
+});
+
+const getErrorMessage = (err, fallback) => {
+  const payload = getPayload(err || {});
+
+  return getText(payload.message || payload.msg || (err && err.message) || (err && err.errMsg)) || fallback;
+};
+
+const getPhoneBindResult = (response = {}) => {
+  const responseData = response.data || response;
+  const payload = getPayload(response);
+  const phone = getPhoneNumber(payload) || getPhoneNumber(responseData);
+  const payloadBoundFlag = getPhoneBoundFlag(payload);
+  const responseBoundFlag = getPhoneBoundFlag(responseData);
+  const boundFlag = payloadBoundFlag !== null ? payloadBoundFlag : responseBoundFlag;
+
+  return {
+    bound: Boolean(phone || boundFlag === true),
+    boundFlag,
+    phone,
+    payload,
+    responseData,
+  };
+};
+
+const normalizeUserInfo = (info = {}, options = {}) => {
+  const user = getUserData(info);
+  const userPlan = normalizePlan(getUserPlan(info));
+  const phone = getPhoneNumber(user) || getPhoneNumber(info);
+  const phoneBound = isPhoneBound(info);
+  const isLoggedIn = Boolean(options.isLoggedIn);
+
+  return {
+    ...info,
+    ...user,
+    userPlan,
+    planItems: buildPlanItems(userPlan),
+    showPlan: true,
+    image: formatAvatarUrl(user.avatar_url || user.avatarUrl || user.image) || '/static/avatar1.png',
+    name: user.nickname || user.name || '未设置昵称',
+    star: `积分 ${user.points || 0}`,
+    city: user.city || '亿秀流量',
+    phone,
+    phoneText: getPhoneText(phone, phoneBound),
+    phoneButtonText: phoneBound ? '换绑' : '绑定手机号',
+    hasPhone: Boolean(phone),
+    phoneAuthorized: phoneBound,
+    phoneBound,
+    showPhoneAuth: isLoggedIn && !phoneBound,
+  };
+};
 
 Page({
   behaviors: [useToastBehavior],
 
   data: {
     isLoad: false,
-    service: [],
-    personalInfo: {},
-    gridList: [
+    isBindingPhone: false,
+    personalInfo: normalizeUserInfo(),
+
+    publicResourceList: [
       {
-        name: '全部发布',
-        icon: 'root-list',
-        type: 'all',
-        url: '',
+        name: '公共数字人',
+        desc: '团队共享数字人形象',
+        icon: 'user-avatar',
+        color: '#0aa86f',
+        type: 'commonHuman',
+        url: '/pages/aihumanList/index?type=human&source=common',
       },
       {
-        name: '审核中',
-        icon: 'search',
-        type: 'progress',
-        url: '',
+        name: '公共配音',
+        desc: '团队共享配音资源',
+        icon: 'sound',
+        color: '#4466f2',
+        type: 'commonVoice',
+        url: '/pages/aihumanList/index?type=voice&source=common',
+      },
+    ],
+
+    aiManageList: [
+      {
+        name: '我的数字人管理',
+        desc: '形象训练与状态查看',
+        icon: 'user-avatar',
+        color: '#0aa86f',
+        type: 'human',
+        url: '/pages/aihumanList/index?type=human',
       },
       {
-        name: '已发布',
-        icon: 'upload',
-        type: 'published',
-        url: '',
+        name: '图生数字人',
+        desc: '上传图片生成数字人',
+        icon: 'image',
+        color: '#0f9faf',
+        type: 'imageDigitalHuman',
+        url: '/pages/imageDigitalHuman/index',
       },
       {
-        name: '草稿箱',
-        icon: 'file-copy',
-        type: 'draft',
-        url: '',
+        name: '我的声音管理',
+        desc: '声音克隆与音色管理',
+        icon: 'sound',
+        color: '#4466f2',
+        type: 'voice',
+        url: '/pages/aihumanList/index?type=voice',
+      },
+      {
+        name: '我的视频管理',
+        desc: '已生成视频与任务记录',
+        icon: 'video',
+        color: '#d99119',
+        type: 'video',
+        url: '/pages/aihumanList/index?type=video',
+      },
+      {
+        name: '视频包装',
+        desc: '口播画面风格模板',
+        icon: 'video',
+        color: '#7b5cff',
+        type: 'videoPackaging',
+        url: '/pages/videoPackaging/index',
+      },
+      {
+        name: '封面包装',
+        desc: '封面模板与视觉样式',
+        icon: 'image',
+        color: '#e44d5e',
+        type: 'coverPackaging',
+        url: '/pages/coverPackaging/index',
+      },
+      {
+        name: '素材管理',
+        desc: '图片视频素材库',
+        icon: 'folder',
+        color: '#0f9faf',
+        type: 'materialManagement',
+        url: '/pages/materialManagement/index',
+      },
+      {
+        name: '素材混剪视频制作',
+        desc: '素材混剪生成成片',
+        icon: 'play-circle',
+        color: '#151914',
+        type: 'mixVideoProduction',
+        url: '/pages/mixVideoProduction/index',
+      },
+      {
+        name: '包装设置',
+        desc: '配置数字人默认包装',
+        icon: 'setting',
+        color: '#0aa86f',
+        type: 'packageSetting',
+        url: '/pages/packageSetting/index',
       },
     ],
 
     settingList: [
-      { name: '联系客服', icon: 'service', type: 'service' },
-      { name: '设置', icon: 'setting', type: 'setting', url: '/pages/setting/index' },
+      { name: '设置', desc: '客服与用户协议', icon: 'setting', type: 'setting', url: '/pages/setting/index' },
     ],
-  },
-
-  onLoad() {
-    this.getServiceList();
   },
 
   async onShow() {
     const Token = wx.getStorageSync('access_token');
-    const personalInfo = await this.getPersonalInfo();
 
     if (Token) {
+      const personalInfo = await this.getPersonalInfo();
+
       this.setData({
         isLoad: true,
         personalInfo,
       });
-    }
-  },
+      if (personalInfo.showPhoneAuth && wx.getStorageSync('pending_phone_bind')) {
+        const bindError = getText(wx.getStorageSync('pending_phone_bind_error'));
 
-  getServiceList() {
-    request('/api/getServiceList').then((res) => {
-      const { service } = res.data.data;
-      this.setData({ service });
+        wx.removeStorageSync('pending_phone_bind');
+        wx.removeStorageSync('pending_phone_bind_error');
+        this.showToast(bindError || '请完成手机号绑定');
+      }
+      return;
+    }
+
+    this.setData({
+      isLoad: false,
+      personalInfo: normalizeUserInfo(),
     });
   },
 
   async getPersonalInfo() {
-    const info = await request('/api/genPersonalInfo').then((res) => res.data.data);
-    return info;
+    const localInfo = wx.getStorageSync('user_info') || {};
+
+    try {
+      const info = await request(USER_INFO_URL).then((res) => getPayload(res) || {});
+      const phone = getPhoneNumber(info) || getPhoneNumber(localInfo);
+      const remotePhoneBound = getPhoneBoundFlag(info);
+      const localPhoneBound = getPhoneBoundFlag(localInfo);
+      const phoneBound = Boolean(phone || (remotePhoneBound === null ? localPhoneBound : remotePhoneBound));
+      const userInfo = normalizeUserInfo(
+        {
+          ...localInfo,
+          ...info,
+          phone,
+          phone_number: phone,
+          user: {
+            ...getUserData(localInfo),
+            ...getUserData(info),
+            phone,
+            phone_number: phone,
+          },
+          user_plan: getUserPlan(info) || getUserPlan(localInfo),
+          phone_authorized: phoneBound,
+          phone_bound: phoneBound,
+        },
+        {
+          isLoggedIn: true,
+        },
+      );
+
+      wx.setStorageSync('user_info', userInfo);
+      return userInfo;
+    } catch (err) {
+      return normalizeUserInfo(localInfo, {
+        isLoggedIn: true,
+      });
+    }
   },
 
   onLogin(e) {
@@ -79,9 +412,125 @@ Page({
     wx.navigateTo({ url: `/pages/my/info-edit/index` });
   },
 
+  async onGetPhoneNumber(e) {
+    const detail = e.detail || {};
+
+    if (!this.data.isLoad) {
+      this.onLogin();
+      return;
+    }
+    if (!isPhoneAuthSuccess(detail)) {
+      this.showToast('手机号未绑定，请重新绑定');
+      return;
+    }
+    if (this.data.isBindingPhone) return;
+
+    this.setData({
+      isBindingPhone: true,
+    });
+
+    try {
+      const bindResult = await this.bindPhone(detail);
+      const rawPayload = isPlainObject(bindResult.payload) ? bindResult.payload : {};
+      const payload = stripTeamPhone(rawPayload);
+      const payloadUser = stripTeamPhone(getUserData(rawPayload));
+      const { phone } = bindResult;
+      const boundPhone = phone || getPhoneNumber(payload) || this.data.personalInfo.phone;
+
+      const personalInfo = normalizeUserInfo(
+        {
+          ...this.data.personalInfo,
+          ...payload,
+          user: {
+            ...getUserData(this.data.personalInfo),
+            ...payloadUser,
+            phone: boundPhone,
+            phone_number: boundPhone,
+          },
+          user_plan: getUserPlan(payload) || this.data.personalInfo.userPlan,
+          phone: boundPhone,
+          phone_number: boundPhone,
+          phone_authorized: bindResult.bound,
+          phone_bound: bindResult.bound,
+        },
+        {
+          isLoggedIn: true,
+        },
+      );
+
+      wx.removeStorageSync('pending_phone_bind');
+      wx.removeStorageSync('pending_phone_bind_error');
+      wx.setStorageSync('user_info', personalInfo);
+      this.setData({
+        personalInfo,
+      });
+      this.showToast('手机号已绑定');
+    } catch (err) {
+      this.showToast(getErrorMessage(err, '手机号绑定失败'));
+    } finally {
+      this.setData({
+        isBindingPhone: false,
+      });
+    }
+  },
+
+  async bindPhone(detail) {
+    const res = await request(BIND_PHONE_URL, 'POST', buildPhoneBindPayload(detail));
+    let result = getPhoneBindResult(res);
+
+    if (result.responseData.success === false || result.payload.success === false || result.boundFlag === false) {
+      throw new Error(getErrorMessage(res, '手机号绑定失败'));
+    }
+    if (!result.bound) {
+      const userInfo = await request(USER_INFO_URL, 'GET').then((response) => getPayload(response) || {});
+      const refreshedResult = getPhoneBindResult(userInfo);
+
+      if (!refreshedResult.bound) {
+        throw new Error('手机号绑定未生效，请重新绑定');
+      }
+      result = {
+        ...refreshedResult,
+        payload: {
+          ...(isPlainObject(result.payload) ? result.payload : {}),
+          ...(isPlainObject(refreshedResult.payload) ? refreshedResult.payload : {}),
+          user: {
+            ...(isPlainObject(getUserData(result.payload)) ? getUserData(result.payload) : {}),
+            ...(isPlainObject(getUserData(refreshedResult.payload)) ? getUserData(refreshedResult.payload) : {}),
+          },
+        },
+      };
+    }
+
+    return {
+      bound: result.bound,
+      phone: result.phone,
+      payload: result.payload,
+    };
+  },
+
   onEleClick(e) {
     const { name, url } = e.currentTarget.dataset.data;
-    if (url) return;
+    if (url) {
+      wx.navigateTo({
+        url,
+      });
+      return;
+    }
     this.onShowToast('#t-toast', name);
+  },
+
+  openPlanPurchase() {
+    if (!requireLogin()) return;
+
+    wx.navigateTo({
+      url: '/pages/planPurchase/index',
+    });
+  },
+
+  showToast(title) {
+    wx.showToast({
+      title,
+      icon: 'none',
+    });
   },
 });

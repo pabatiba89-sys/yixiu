@@ -1,0 +1,164 @@
+<t-navbar title="包装设置" left-arrow />
+
+<view class="package-page">
+  <view class="package-page__header">
+    <view>
+      <view class="package-page__title">包装设置</view>
+      <view class="package-page__desc">为数字人配置默认视频包装和封面包装</view>
+    </view>
+    <t-button icon="add" theme="primary" size="medium" bind:tap="openCreatePanel">新增</t-button>
+  </view>
+
+  <view wx:if="{{isLoading}}" class="package-page__state">
+    <view class="package-page__state-title">设置加载中</view>
+    <view class="package-page__state-desc">正在同步包装设置列表</view>
+  </view>
+
+  <view wx:elif="{{list.length}}" class="package-page__list">
+    <view wx:for="{{list}}" wx:key="id" class="package-card">
+      <view class="package-card__head">
+        <view class="package-card__human-cover">
+          <image wx:if="{{item.humanCoverUrl}}" src="{{item.humanCoverUrl}}" mode="aspectFill" webp="{{true}}" />
+          <t-icon wx:else name="user-avatar" size="42rpx" color="#00a884" />
+        </view>
+        <view class="package-card__human">
+          <view class="package-card__human-name">{{item.humanName}}</view>
+          <view class="package-card__human-desc">声音：{{item.voiceName}}</view>
+        </view>
+        <view class="package-card__default">
+          <text>{{item.isDefault ? '默认' : '非默认'}}</text>
+          <switch
+            class="package-card__switch"
+            checked="{{item.isDefault}}"
+            color="#12d6ad"
+            data-index="{{index}}"
+            bindchange="toggleDefault"
+          />
+        </view>
+      </view>
+
+      <view class="package-card__templates">
+        <view class="package-card__template">
+          <view class="package-card__template-media package-card__template-media--human">
+            <image wx:if="{{item.humanCoverUrl}}" src="{{item.humanCoverUrl}}" mode="aspectFill" webp="{{true}}" />
+            <t-icon wx:else name="user-avatar" size="38rpx" color="#7c8d92" />
+          </view>
+          <view class="package-card__template-label">封面</view>
+          <view class="package-card__template-name">{{item.humanName}}</view>
+        </view>
+        <view class="package-card__template">
+          <view class="package-card__template-media">
+            <image wx:if="{{item.videoTemplatePreviewUrl}}" src="{{item.videoTemplatePreviewUrl}}" mode="aspectFit" webp="{{true}}" />
+            <t-icon wx:else name="video" size="44rpx" color="#7c8d92" />
+          </view>
+          <view class="package-card__template-label">剪辑</view>
+          <view class="package-card__template-name">{{item.videoTemplateName}}</view>
+        </view>
+        <view class="package-card__template">
+          <view class="package-card__template-media">
+            <image wx:if="{{item.coverTemplatePreviewUrl}}" src="{{item.coverTemplatePreviewUrl}}" mode="aspectFit" webp="{{true}}" />
+            <t-icon wx:else name="image" size="44rpx" color="#7c8d92" />
+          </view>
+          <view class="package-card__template-label">包装</view>
+          <view class="package-card__template-name">{{item.coverTemplateName}}</view>
+        </view>
+      </view>
+
+      <view class="package-card__actions">
+        <view class="package-card__edit" data-index="{{index}}" bind:tap="openEditPanel">
+          <t-icon name="edit-1" size="28rpx" color="#00a884" />
+          <text>编辑</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="package-page__state">
+    <view class="package-page__state-title">{{errorText || '暂无包装设置'}}</view>
+    <view class="package-page__state-desc">
+      {{errorText ? '下拉页面可重新刷新列表' : '新增一条设置，后续制作时可直接复用'}}
+    </view>
+    <t-button wx:if="{{errorText}}" theme="primary" size="medium" bind:tap="loadList">重试</t-button>
+    <t-button wx:else theme="primary" size="medium" bind:tap="openCreatePanel">新增设置</t-button>
+  </view>
+</view>
+
+<view wx:if="{{editPanelVisible}}" class="package-edit">
+  <view class="package-edit__mask" catchtap="closeEditPanel"></view>
+  <view class="package-edit__sheet" catchtouchmove="noop">
+    <view class="package-edit__handle"></view>
+    <view class="package-edit__head">
+      <view>
+        <view class="package-edit__title">{{editMode === 'create' ? '新增包装设置' : '编辑包装设置'}}</view>
+        <view class="package-edit__desc">选择数字人、视频包装和封面包装</view>
+      </view>
+      <view class="package-edit__close" catchtap="closeEditPanel">
+        <t-icon name="close" size="34rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <view class="package-edit__field" data-type="human" bind:tap="openSelector">
+      <view class="package-edit__field-icon">
+        <image wx:if="{{editForm.humanCoverUrl}}" src="{{editForm.humanCoverUrl}}" mode="aspectFill" webp="{{true}}" />
+        <t-icon wx:else name="user-avatar" size="34rpx" color="#00a884" />
+      </view>
+      <view class="package-edit__field-body">
+        <view class="package-edit__label">数字人</view>
+        <view class="package-edit__value">{{editForm.humanName || '请选择数字人'}}</view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+    </view>
+
+    <view class="package-edit__field" data-type="voice" bind:tap="openSelector">
+      <view class="package-edit__field-icon">
+        <t-icon name="sound" size="34rpx" color="#00a884" />
+      </view>
+      <view class="package-edit__field-body">
+        <view class="package-edit__label">声音</view>
+        <view class="package-edit__value">
+          {{editForm.voiceName || '请选择声音'}}
+        </view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+    </view>
+
+    <view class="package-edit__field" data-type="videoTemplate" bind:tap="openSelector">
+      <view class="package-edit__field-icon package-edit__field-icon--template">
+        <image wx:if="{{editForm.videoTemplatePreviewUrl}}" src="{{editForm.videoTemplatePreviewUrl}}" mode="aspectFit" webp="{{true}}" />
+        <t-icon wx:else name="video" size="34rpx" color="#00a884" />
+      </view>
+      <view class="package-edit__field-body">
+        <view class="package-edit__label">视频包装</view>
+        <view class="package-edit__value">{{editForm.videoTemplateName || '请选择视频包装'}}</view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+    </view>
+
+    <view class="package-edit__field" data-type="coverTemplate" bind:tap="openSelector">
+      <view class="package-edit__field-icon package-edit__field-icon--template">
+        <image wx:if="{{editForm.coverTemplatePreviewUrl}}" src="{{editForm.coverTemplatePreviewUrl}}" mode="aspectFit" webp="{{true}}" />
+        <t-icon wx:else name="image" size="34rpx" color="#00a884" />
+      </view>
+      <view class="package-edit__field-body">
+        <view class="package-edit__label">封面包装</view>
+        <view class="package-edit__value">{{editForm.coverTemplateName || '请选择封面包装'}}</view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+    </view>
+
+    <view class="package-edit__default">
+      <view>
+        <view class="package-edit__label">是否默认</view>
+        <view class="package-edit__hint">开启后会作为默认包装设置</view>
+      </view>
+      <switch checked="{{editForm.isDefault}}" color="#12d6ad" bindchange="onDefaultChange" />
+    </view>
+
+    <view class="package-edit__actions">
+      <t-button size="large" theme="light" block disabled="{{isSaving}}" bind:tap="closeEditPanel">取消</t-button>
+      <t-button size="large" theme="primary" block loading="{{isSaving}}" disabled="{{isSaving}}" bind:tap="saveEdit">
+        保存
+      </t-button>
+    </view>
+  </view>
+</view>

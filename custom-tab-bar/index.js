@@ -7,13 +7,18 @@ Component({
     list: [
       {
         icon: 'home',
-        value: 'index',
+        value: 'home',
         label: '首页',
       },
       {
-        icon: 'chat',
-        value: 'notice',
-        label: '消息',
+        icon: 'search',
+        value: 'hotTracking',
+        label: '热点跟踪',
+      },
+      {
+        icon: 'app',
+        value: 'message',
+        label: '创作',
       },
       {
         icon: 'user',

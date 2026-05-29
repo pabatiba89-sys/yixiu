@@ -1,0 +1,113 @@
+<t-navbar title="{{title}}" left-arrow />
+
+<view class="mix-select">
+  <view class="mix-select__header">
+    <view class="mix-select__title">{{title}}</view>
+    <view class="mix-select__desc">{{desc}}</view>
+  </view>
+
+  <view wx:if="{{isLoading}}" class="mix-select__state">
+    <view class="mix-select__state-title">加载中</view>
+    <view class="mix-select__state-desc">正在同步可选资源</view>
+  </view>
+
+  <block wx:elif="{{list.length}}">
+    <view wx:if="{{viewType === 'voice'}}" class="mix-select__voice-list">
+      <view
+        wx:for="{{list}}"
+        wx:key="id"
+        class="mix-select__voice {{selectedId === item.id ? 'is-active' : ''}}"
+        data-index="{{index}}"
+        bind:tap="selectOption"
+      >
+        <view class="mix-select__voice-icon">
+          <image
+            wx:if="{{item.previewUrl}}"
+            class="mix-select__voice-image"
+            src="{{item.previewUrl}}"
+            mode="aspectFill"
+            webp="{{true}}"
+          />
+          <t-icon wx:else name="{{icon}}" size="34rpx" color="{{selectedId === item.id ? '#fff' : '#12d6ad'}}" />
+        </view>
+        <view class="mix-select__voice-body">
+          <view class="mix-select__voice-title">{{item.title}}</view>
+          <view class="mix-select__voice-desc">{{item.desc}}</view>
+        </view>
+        <t-icon wx:if="{{selectedId === item.id}}" name="check" size="34rpx" color="#12d6ad" />
+      </view>
+    </view>
+
+    <view wx:elif="{{viewType === 'material'}}" class="mix-select__grid mix-select__grid--material">
+      <view
+        wx:for="{{list}}"
+        wx:key="id"
+        class="mix-select__card {{item.selected ? 'is-active' : ''}}"
+        data-index="{{index}}"
+        bind:tap="selectOption"
+      >
+        <view class="mix-select__media mix-select__media--material">
+          <image
+            wx:if="{{item.previewUrl && item.previewType !== 'video'}}"
+            src="{{item.previewUrl}}"
+            mode="aspectFill"
+            webp="{{true}}"
+          />
+          <video
+            wx:elif="{{item.previewUrl}}"
+            src="{{item.url || item.previewUrl}}"
+            object-fit="cover"
+            show-center-play-btn="{{false}}"
+            controls="{{false}}"
+          />
+          <view wx:else class="mix-select__placeholder">
+            <t-icon name="{{item.materialType === 'video' ? 'play-circle' : 'image'}}" size="54rpx" color="#7c8d92" />
+          </view>
+          <view wx:if="{{item.materialType === 'video'}}" class="mix-select__play">
+            <t-icon name="play-circle" size="42rpx" color="#fff" />
+          </view>
+          <view class="mix-select__material-type">
+            {{item.materialType === 'video' ? '视频 ' + item.durationText : '图片 0:02'}}
+          </view>
+          <view wx:if="{{item.selected}}" class="mix-select__mark">
+            <t-icon name="check" size="30rpx" color="#fff" />
+          </view>
+        </view>
+        <view class="mix-select__card-title">{{item.title}}</view>
+      </view>
+    </view>
+
+    <view wx:else class="mix-select__grid">
+      <view
+        wx:for="{{list}}"
+        wx:key="id"
+        class="mix-select__card {{selectedId === item.id ? 'is-active' : ''}}"
+        data-index="{{index}}"
+        bind:tap="selectOption"
+      >
+        <view class="mix-select__media">
+          <image wx:if="{{item.previewUrl}}" src="{{item.previewUrl}}" mode="aspectFit" webp="{{true}}" />
+          <view wx:else class="mix-select__placeholder">
+            <t-icon name="{{icon}}" size="54rpx" color="#7c8d92" />
+          </view>
+          <view wx:if="{{selectedId === item.id}}" class="mix-select__mark">
+            <t-icon name="check" size="30rpx" color="#fff" />
+          </view>
+        </view>
+        <view class="mix-select__card-title">{{item.title}}</view>
+      </view>
+    </view>
+    <view wx:if="{{isLoadingMore}}" class="mix-select__loading-more">加载更多中</view>
+  </block>
+
+  <view wx:else class="mix-select__state">
+    <view class="mix-select__state-title">{{errorText || emptyText}}</view>
+    <view class="mix-select__state-desc">{{errorText ? '下拉页面可重新刷新' : '暂无可选资源'}}</view>
+  </view>
+
+  <view wx:if="{{type === 'material'}}" class="mix-select__footer">
+    <t-button block theme="primary" size="large" bind:tap="confirmMaterialSelection">
+      完成选择（{{selectedMaterials.length}}）
+    </t-button>
+  </view>
+</view>

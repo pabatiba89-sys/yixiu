@@ -1,34 +1,330 @@
 // pages/message/message.js
-import { fetchMessageList, markMessagesRead } from '~/mock/chat';
+import request from '~/api/request';
+import { buildApiUrl } from '~/config';
 
 const app = getApp();
-const { socket } = app.globalData; // 获取已连接的 socketTask
+const AGENT_LIST_URL = '/api/instruction_sets';
+const SCRIPT_FLOW_STORAGE_KEY = 'hot_topic_script_flow';
+const AGENT_CONTEXT_STORAGE_KEY = 'video_chat_agent_context';
+const DEFAULT_ACTIVE_AGENT_ID = '4';
+const DEFAULT_ACTIVE_AGENT_NAME = '同步到亿秀流量';
+const LIST_PAGE_SIZE = 100;
+const DEFAULT_AGENT_AVATAR = '/static/chat/avatar-Kingdom.png';
+const TONE_CLASSES = ['tone-blue', 'tone-green', 'tone-amber', 'tone-purple', 'tone-coral'];
+const ICON_COLORS = ['#0aa86f', '#2f6b57', '#a46a13', '#596158', '#c44b45'];
 let currentUser = null; // 当前打开的聊天用户 { userId, eventChannel }
+
+function getText(value) {
+  if (value === null || value === undefined) return '';
+
+  return `${value}`.trim();
+}
+
+function pickText(...values) {
+  let index = 0;
+  while (index < values.length) {
+    const text = getText(values[index]);
+    if (text) return text;
+    index += 1;
+  }
+  return '';
+}
+
+function pickValue(...values) {
+  let index = 0;
+  while (index < values.length) {
+    const value = values[index];
+    if (value !== undefined && value !== null && value !== '') return value;
+    index += 1;
+  }
+  return '';
+}
+
+function getImageFieldText(value) {
+  if (!value || typeof value !== 'object') return getText(value);
+
+  return pickText(
+    value.url,
+    value.src,
+    value.path,
+    value.iconUrl,
+    value.icon_url,
+    value.imageUrl,
+    value.image_url,
+    value.avatarUrl,
+    value.avatar_url,
+  );
+}
+
+function pickImageText(...values) {
+  let index = 0;
+  while (index < values.length) {
+    const text = getImageFieldText(values[index]);
+    if (text) return text;
+    index += 1;
+  }
+  return '';
+}
+
+function getStatusHeight() {
+  if (wx.getWindowInfo) return wx.getWindowInfo().statusBarHeight || 0;
+  return wx.getSystemInfoSync().statusBarHeight || 0;
+}
+
+function isSameUser(left, right) {
+  return String(left) === String(right);
+}
+
+function unwrapPayload(response = {}) {
+  const payload = response.data || response;
+
+  return payload.data || payload;
+}
+
+function getApiList(response = {}) {
+  const payload = unwrapPayload(response);
+
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload.list)) return payload.list;
+  if (Array.isArray(payload.items)) return payload.items;
+  if (Array.isArray(payload.records)) return payload.records;
+  if (Array.isArray(payload.rows)) return payload.rows;
+  if (Array.isArray(payload.instruction_sets)) return payload.instruction_sets;
+  if (Array.isArray(payload.instructionSets)) return payload.instructionSets;
+  if (Array.isArray(payload.prompts)) return payload.prompts;
+  if (Array.isArray(payload.agents)) return payload.agents;
+  if (Array.isArray(payload.aihumans)) return payload.aihumans;
+
+  return [];
+}
+
+function normalizeImageUrl(url) {
+  const imageUrl = getText(url);
+  if (!imageUrl) return DEFAULT_AGENT_AVATAR;
+  if (/^https?:\/\//.test(imageUrl) || imageUrl.indexOf('/') !== 0) return imageUrl;
+
+  return buildApiUrl(imageUrl);
+}
+
+function normalizeOptionalImageUrl(url) {
+  const imageUrl = getText(url);
+
+  if (!imageUrl) return '';
+  if (
+    !/^https?:\/\//i.test(imageUrl) &&
+    !/^\/\//.test(imageUrl) &&
+    imageUrl.indexOf('/') !== 0 &&
+    !/\.(png|jpe?g|webp|gif|svg)(\?|#|$)/i.test(imageUrl)
+  ) {
+    return '';
+  }
+  if (/^\/\//.test(imageUrl)) return `https:${imageUrl}`;
+  if (/^https?:\/\//i.test(imageUrl) || imageUrl.indexOf('/') !== 0) return imageUrl;
+
+  return buildApiUrl(imageUrl);
+}
+
+function normalizeTags(agent) {
+  const rawTags = pickValue(agent.tags, agent.tag_list, agent.labels, agent.label_list);
+  let tags = [];
+
+  if (Array.isArray(rawTags)) {
+    tags = rawTags.map((item) => pickText(item.name, item.title, item.label, item)).filter(Boolean);
+  } else {
+    const text = getText(rawTags);
+    if (text) tags = text.split(/[,，、\s]+/).filter(Boolean);
+  }
+
+  const singleTag = pickText(agent.tag, agent.label, agent.category, agent.type, agent.kind, agent.scene, agent.group);
+  if (singleTag) tags.unshift(singleTag);
+
+  return Array.from(new Set(tags)).slice(0, 3);
+}
+
+function normalizePointList(value) {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) =>
+        pickText(item.name, item.title, item.label, item.content, item.text, item.desc, item.description, item),
+      )
+      .filter(Boolean);
+  }
+
+  const text = getText(value);
+  if (!text) return [];
+
+  return text
+    .split(/[,，、；;\n\r]+/)
+    .map((item) => getText(item))
+    .filter(Boolean);
+}
+
+function normalizeFeaturePoints(agent, fallbackTags) {
+  const rawPoints = [
+    agent.featurePoints,
+    agent.feature_points,
+    agent.functionPoints,
+    agent.function_points,
+    agent.features,
+    agent.functions,
+    agent.capabilities,
+    agent.abilities,
+    agent.ability,
+    agent.sellingPoints,
+    agent.selling_points,
+    agent.highlights,
+    agent.scenes,
+  ];
+  const points = rawPoints.reduce((list, item) => list.concat(normalizePointList(item)), []);
+
+  return Array.from(new Set(points.concat(fallbackTags || []))).slice(0, 4);
+}
+
+function mapAgentItem(item, index) {
+  const agent = item || {};
+  const instructionSetId = pickValue(
+    agent.instructionSetId,
+    agent.instruction_set_id,
+    agent.promptId,
+    agent.prompt_id,
+    agent.id,
+    agent.agentId,
+    agent.agent_id,
+    agent.aihumanId,
+    agent.aihuman_id,
+    agent.taskId,
+    agent.task_id,
+  );
+  const userId = pickValue(agent.userId, agent.user_id, agent.ownerId, agent.owner_id);
+  const name =
+    pickText(
+      agent.name,
+      agent.title,
+      agent.custom_tag,
+      agent.agentName,
+      agent.agent_name,
+      agent.instructionSetName,
+      agent.instruction_set_name,
+      agent.instructionSetTitle,
+      agent.instruction_set_title,
+      agent.promptName,
+      agent.prompt_name,
+      agent.promptTitle,
+      agent.prompt_title,
+      agent.aihumanName,
+      agent.aihuman_name,
+      agent.nickname,
+    ) || `创作助手 ${index + 1}`;
+  const intro =
+    pickText(agent.description, agent.desc, agent.intro, agent.remark, agent.welcome) ||
+    `${name} 已就绪，可以开始对话。`;
+  const toneIndex = index % TONE_CLASSES.length;
+  const tags = normalizeTags(agent);
+  const featurePoints = normalizeFeaturePoints(agent, tags);
+  const imageUrl = pickImageText(
+    agent.icon_url,
+    agent.iconUrl,
+    agent.icon,
+    agent.logo_url,
+    agent.logoUrl,
+    agent.logo,
+    agent.avatar,
+    agent.avatar_url,
+    agent.avatarUrl,
+    agent.cover,
+    agent.cover_url,
+    agent.coverUrl,
+    agent.image,
+    agent.image_url,
+    agent.imageUrl,
+    agent.photo,
+    agent.head_img,
+    agent.headImg,
+  );
+  const iconUrl = normalizeOptionalImageUrl(imageUrl);
+
+  return {
+    userId: String(instructionSetId || userId || `agent-${index}`),
+    instructionSetId: String(instructionSetId || userId || `agent-${index}`),
+    name,
+    tags: tags.length ? tags : ['创作助手'],
+    desc: intro,
+    featurePoints,
+    toneClass: TONE_CLASSES[toneIndex],
+    iconColor: ICON_COLORS[toneIndex],
+    iconUrl,
+    entranceDelay: `${Math.min(index * 42, 360)}ms`,
+    avatar: iconUrl || normalizeImageUrl(imageUrl),
+    messages: [
+      {
+        messageId: `agent-${instructionSetId || userId || index}-welcome`,
+        from: 1,
+        content: intro,
+        time: Date.now(),
+        read: true,
+      },
+    ],
+    raw: agent,
+  };
+}
+
+function normalizeScriptFlow(flow = {}) {
+  const source = pickText(flow.source, 'hotTopic');
+  const topic = pickText(flow.topic, flow.title, flow.keyword);
+  const prompt = source === 'hotTopic' ? topic : pickText(flow.prompt, flow.content, topic);
+
+  if (!topic && !prompt) return null;
+
+  return {
+    source,
+    topic,
+    summary: pickText(flow.summary, flow.desc, flow.description),
+    category: pickText(flow.category, flow.channel),
+    url: pickText(flow.url, flow.link),
+    prompt,
+    autoGenerate: flow.autoGenerate !== false,
+    createdAt: flow.createdAt || Date.now(),
+  };
+}
 
 Page({
   /** 页面的初始数据 */
   data: {
-    messageList: [], // 完整消息列表 { userId, name, avatar, messages }
+    agentList: [], // 创作助手列表 { userId, name, avatar, messages }
+    activeAgentId: DEFAULT_ACTIVE_AGENT_ID,
+    errorText: '',
     loading: true, // 是否正在加载（用于下拉刷新）
+    statusHeight: 0,
+    scriptFlowTopic: '',
+    scriptFlowSummary: '',
   },
 
   /** 生命周期函数--监听页面加载 */
-  onLoad(options) {
-    this.getMessageList();
-    // 处理接收到的数据
+  onLoad() {
+    this.setData({ statusHeight: getStatusHeight() });
+    this.applyPendingScriptFlow();
+    this.getAgentList();
+
+    const { socket } = app.globalData;
+    if (!socket || !socket.onMessage) return;
+
     socket.onMessage((data) => {
-      data = JSON.parse(data);
-      if (data.type === 'message') {
-        const { userId, message } = data.data;
-        const { user, index } = this.getUserById(userId);
-        this.data.messageList.splice(index, 1);
-        this.data.messageList.unshift(user);
-        user.messages.push(message);
-        if (currentUser && userId === currentUser.userId) {
-          this.setMessagesRead(userId);
-          currentUser.eventChannel.emit('update', user);
-        }
-        this.setData({ messageList: this.data.messageList });
+      const payload = JSON.parse(data);
+      if (payload.type !== 'message') return;
+
+      const { userId, message } = payload.data;
+      if (!message) return;
+
+      const { user } = this.getUserById(userId);
+      if (!user) return;
+
+      user.messages.push(message);
+
+      if (currentUser && isSameUser(userId, currentUser.userId)) {
+        this.setMessagesRead(userId);
+        currentUser.eventChannel.emit('update', user);
+      } else {
+        this.setData({ agentList: this.data.agentList });
         app.setUnreadNum(this.computeUnreadNum());
       }
     });
@@ -40,6 +336,10 @@ Page({
   /** 生命周期函数--监听页面显示 */
   onShow() {
     currentUser = null;
+    this.applyPendingScriptFlow();
+    if (wx.getStorageSync('access_token') && !this.data.agentList.length && !this.data.loading) {
+      this.getAgentList();
+    }
   },
 
   /** 生命周期函数--监听页面隐藏 */
@@ -57,29 +357,65 @@ Page({
   /** 用户点击右上角分享 */
   onShareAppMessage() {},
 
-  /** 获取完整消息列表 */
-  getMessageList() {
-    fetchMessageList().then(({ data }) => {
-      this.setData({ messageList: data, loading: false });
+  /** 获取创作助手列表 */
+  getAgentList() {
+    this.setData({ loading: true });
+    request(AGENT_LIST_URL, 'GET', {
+      page: 1,
+      page_size: LIST_PAGE_SIZE,
+    })
+      .then((response) => {
+        const agentList = getApiList(response).map(mapAgentItem);
+        const hasActiveAgent = agentList.some((item) => isSameUser(item.userId, this.data.activeAgentId));
+        const defaultAgent = agentList.find((item) => item.name === DEFAULT_ACTIVE_AGENT_NAME);
+
+        this.setData({
+          agentList,
+          activeAgentId: hasActiveAgent
+            ? this.data.activeAgentId
+            : (defaultAgent && defaultAgent.userId) || (agentList[0] && agentList[0].userId) || '',
+          errorText: '',
+          loading: false,
+        });
+      })
+      .catch(() => {
+        this.setData({
+          agentList: [],
+          errorText: '创作助手列表获取失败',
+          loading: false,
+        });
+      });
+  },
+
+  applyPendingScriptFlow() {
+    const flow = normalizeScriptFlow(wx.getStorageSync(SCRIPT_FLOW_STORAGE_KEY) || {});
+
+    this.setData({
+      scriptFlowTopic: flow ? flow.topic : '',
+      scriptFlowSummary: flow ? flow.summary : '',
     });
+  },
+
+  getCurrentScriptFlow() {
+    return normalizeScriptFlow(wx.getStorageSync(SCRIPT_FLOW_STORAGE_KEY) || {});
   },
 
   /** 通过 userId 获取 user 对象和下标 */
   getUserById(userId) {
     let index = 0;
-    while (index < this.data.messageList.length) {
-      const user = this.data.messageList[index];
-      if (user.userId === userId) return { user, index };
+    while (index < this.data.agentList.length) {
+      const user = this.data.agentList[index];
+      if (isSameUser(user.userId, userId)) return { user, index };
       index += 1;
     }
-    // TODO：处理 userId 在列表中不存在的情况（）
+    return { user: null, index: -1 };
   },
 
   /** 计算未读消息数量 */
   computeUnreadNum() {
     let unreadNum = 0;
-    this.data.messageList.forEach(({ messages }) => {
-      unreadNum += messages.filter((item) => !item.read).length;
+    this.data.agentList.forEach(({ messages }) => {
+      unreadNum += (messages || []).filter((item) => !item.read).length;
     });
     return unreadNum;
   },
@@ -87,22 +423,49 @@ Page({
   /** 打开对话页 */
   toChat(event) {
     const { userId } = event.currentTarget.dataset;
-    wx.navigateTo({ url: `/pages/chat/index?userId${userId}` }).then(({ eventChannel }) => {
-      currentUser = { userId, eventChannel };
-      const { user } = this.getUserById(userId);
-      eventChannel.emit('update', user);
+    const { user } = this.getUserById(userId);
+    if (!user) return;
+
+    const scriptFlow = this.getCurrentScriptFlow();
+    const instructionSetId = getText(user.instructionSetId || user.userId);
+    const agentContext = {
+      instructionSetId,
+      instructionSetTitle: user.name,
+      description: user.desc,
+      featurePoints: user.featurePoints,
+      tags: user.tags,
+      iconUrl: user.iconUrl,
+      avatar: user.avatar,
+      updatedAt: Date.now(),
+    };
+
+    wx.setStorageSync(AGENT_CONTEXT_STORAGE_KEY, agentContext);
+
+    if (scriptFlow) {
+      wx.setStorageSync(SCRIPT_FLOW_STORAGE_KEY, {
+        ...scriptFlow,
+        ...agentContext,
+        autoGenerate: true,
+      });
+    }
+
+    this.setData({ activeAgentId: instructionSetId });
+    wx.navigateTo({
+      url: `/pages/videoChat/index?instructionSetId=${encodeURIComponent(instructionSetId)}&title=${encodeURIComponent(
+        user.name,
+      )}${scriptFlow ? '&flow=hotTopic&autoGenerate=1' : ''}`,
     });
-    this.setMessagesRead(userId);
   },
 
-  /** 将用户的所有消息标记为已读 */
+  /** 将创作助手的所有消息标记为已读 */
   setMessagesRead(userId) {
     const { user } = this.getUserById(userId);
+    if (!user) return;
+
     user.messages.forEach((message) => {
       message.read = true;
     });
-    this.setData({ messageList: this.data.messageList });
+    this.setData({ agentList: this.data.agentList });
     app.setUnreadNum(this.computeUnreadNum());
-    markMessagesRead(userId);
   },
 });

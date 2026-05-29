@@ -1,0 +1,638 @@
+<t-navbar title="{{pageTitle}}" left-arrow />
+
+<view class="mix-video">
+  <block wx:if="{{mode === 'list'}}">
+    <view class="mix-video__header">
+      <view class="mix-video__intro">
+        <view class="mix-video__title">素材混剪视频制作</view>
+        <view class="mix-video__desc">用声音、包装风格、封面和素材生成混剪视频</view>
+      </view>
+      <t-button icon="add" size="medium" theme="primary" bind:tap="openCreate">制作</t-button>
+    </view>
+    <view class="mix-video__ai-notice mix-video__ai-notice--prominent">
+      <text class="mix-video__ai-badge">AI生成视频</text>
+      <text>列表内视频由人工智能辅助生成，请核验内容后使用</text>
+    </view>
+
+    <view wx:if="{{isLoadingList}}" class="mix-video__state">
+      <view class="mix-video__state-title">列表加载中</view>
+      <view class="mix-video__state-desc">正在同步视频制作记录</view>
+    </view>
+
+    <view wx:elif="{{list.length}}" class="mix-video__list">
+      <view
+        wx:for="{{list}}"
+        wx:key="id"
+        class="mix-video__record"
+        hover-class="mix-video__record--hover"
+        data-index="{{index}}"
+        bind:tap="openDetail"
+      >
+        <view class="mix-video__record-media">
+          <image wx:if="{{item.coverUrl}}" src="{{item.coverUrl}}" mode="aspectFill" />
+          <t-icon wx:else name="play-circle" size="56rpx" color="#12d6ad" />
+        </view>
+        <view class="mix-video__record-body">
+          <view class="mix-video__record-head">
+            <view class="mix-video__record-title">{{item.title}}</view>
+            <view class="mix-video__record-ai-badge">AI生成</view>
+            <t-tag size="small" theme="{{item.statusTheme}}" variant="light">{{item.statusText}}</t-tag>
+          </view>
+          <view class="mix-video__record-meta">
+            {{item.videoTemplateName || '未记录视频包装模板'}} · {{item.coverTemplateName || '未记录视频封面模板'}}
+          </view>
+          <view wx:if="{{item.creatorText}}" class="mix-video__record-meta">创建人：{{item.creatorText}}</view>
+          <view wx:if="{{item.topic}}" class="mix-video__record-meta">话题：{{item.topic}}</view>
+          <view class="mix-video__record-script">{{item.script || '暂无文案摘要'}}</view>
+          <view wx:if="{{item.failureReason}}" class="mix-video__failure">失败原因：{{item.failureReason}}</view>
+          <view wx:if="{{item.createdAt}}" class="mix-video__record-time">{{item.createdAt}}</view>
+        </view>
+      </view>
+      <view wx:if="{{isLoadingMore}}" class="mix-video__loading-more">加载更多中</view>
+    </view>
+
+    <view wx:else class="mix-video__state">
+      <view class="mix-video__state-title">{{errorText || '暂无混剪视频记录'}}</view>
+      <view class="mix-video__state-desc">
+        {{errorText ? '下拉页面可重新刷新列表' : '点击制作，提交第一条素材混剪视频'}}
+      </view>
+      <t-button theme="primary" size="medium" bind:tap="openCreate">开始制作</t-button>
+    </view>
+  </block>
+
+  <block wx:elif="{{mode === 'detail'}}">
+    <view class="mix-video__header mix-video__header--plain">
+      <view class="mix-video__back" bind:tap="backToList">
+        <t-icon name="chevron-left" size="34rpx" color="#12d6ad" />
+        <text>返回列表</text>
+      </view>
+      <view class="mix-video__detail-actions">
+        <t-button
+          disabled="{{!detailItem.videoUrl || isSavingVideo || isPublishingVideo}}"
+          loading="{{isSavingVideo}}"
+          icon="download"
+          size="medium"
+          theme="primary"
+          bind:tap="saveDetailVideo"
+        >
+          保存视频
+        </t-button>
+        <t-button
+          wx:if="{{detailItem.canPublish}}"
+          disabled="{{!detailItem.videoUrl || !detailItem.publishId || isSavingVideo || isPublishingVideo}}"
+          loading="{{isPublishingVideo}}"
+          icon="upload"
+          size="medium"
+          theme="light"
+          bind:tap="openPublishPanel"
+        >
+          发布
+        </t-button>
+        <t-button
+          wx:if="{{detailItem.canRemake}}"
+          disabled="{{isSavingVideo || isPublishingVideo}}"
+          icon="replay"
+          size="medium"
+          theme="primary"
+          bind:tap="remakeDetailVideo"
+        >
+          重新制作
+        </t-button>
+      </view>
+    </view>
+    <view class="mix-video__ai-notice mix-video__ai-notice--prominent">
+      <text class="mix-video__ai-badge">AI生成视频</text>
+      <text>本视频由人工智能辅助生成，请核验内容后保存或发布</text>
+    </view>
+
+    <view class="mix-video__detail">
+      <video
+        wx:if="{{detailItem.videoUrl}}"
+        class="mix-video__detail-video"
+        src="{{detailItem.videoUrl}}"
+        controls="{{true}}"
+        object-fit="contain"
+      />
+      <image
+        wx:elif="{{detailItem.coverUrl}}"
+        class="mix-video__detail-cover"
+        src="{{detailItem.coverUrl}}"
+        mode="aspectFit"
+      />
+      <view wx:else class="mix-video__detail-empty">
+        <t-icon name="video" size="72rpx" color="#7c8d92" />
+        <view>视频尚未生成</view>
+      </view>
+
+      <view class="mix-video__detail-body">
+        <view class="mix-video__detail-head">
+          <view class="mix-video__detail-title">{{detailItem.title}}</view>
+          <view class="mix-video__record-ai-badge">AI生成</view>
+          <t-tag size="small" theme="{{detailItem.statusTheme}}" variant="light">{{detailItem.statusText}}</t-tag>
+        </view>
+        <view class="mix-video__detail-row">
+          <text>话题</text>
+          <text>{{detailItem.topic || '-'}}</text>
+        </view>
+        <view wx:if="{{detailItem.humanName}}" class="mix-video__detail-row">
+          <text>形象</text>
+          <text>{{detailItem.humanName || '-'}}</text>
+        </view>
+        <view class="mix-video__detail-row">
+          <text>声音</text>
+          <text>{{detailItem.voiceName || '-'}}</text>
+        </view>
+        <view class="mix-video__detail-row">
+          <text>视频包装模板</text>
+          <text>{{detailItem.videoTemplateName || '-'}}</text>
+        </view>
+        <view class="mix-video__detail-row">
+          <text>视频封面模板</text>
+          <text>{{detailItem.coverTemplateName || '-'}}</text>
+        </view>
+        <view wx:if="{{detailItem.creatorText}}" class="mix-video__detail-row">
+          <text>创建人</text>
+          <text>{{detailItem.creatorText}}</text>
+        </view>
+        <view wx:if="{{detailItem.taskId}}" class="mix-video__detail-row">
+          <text>任务 ID</text>
+          <text>{{detailItem.taskId}}</text>
+        </view>
+        <view wx:if="{{detailItem.failureReason}}" class="mix-video__failure mix-video__failure--detail">
+          失败原因：{{detailItem.failureReason}}
+        </view>
+        <view class="mix-video__script-card">
+          <view class="mix-video__script-head">
+            <view class="mix-video__script-title">文案</view>
+            <view class="mix-video__script-badge">AI生成</view>
+          </view>
+          <view class="mix-video__script-content">{{detailItem.script || '暂无文案'}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="mix-video__header mix-video__header--plain">
+      <view class="mix-video__back" bind:tap="backToList">
+        <t-icon name="chevron-left" size="34rpx" color="#12d6ad" />
+        <text>{{isDirectCreate ? createBackText : '返回列表'}}</text>
+      </view>
+    </view>
+
+    <view class="mix-video__form">
+      <view class="mix-video__section">
+        <view class="mix-video__section-title">基础内容</view>
+        <view class="mix-video__field-label">标题</view>
+        <view class="mix-video__title-editor">
+          <textarea
+            class="mix-video__title-textarea"
+            auto-height="{{true}}"
+            maxlength="80"
+            cursor-spacing="80"
+            show-confirm-bar="{{false}}"
+            placeholder="请输入视频标题"
+            value="{{formTitle}}"
+            bindinput="onTitleInput"
+            bindblur="onTitleBlur"
+          />
+        </view>
+        <view class="mix-video__field-label">话题</view>
+        <view class="mix-video__topic-editor">
+          <view wx:if="{{formTopicTags.length}}" class="mix-video__topic-tags">
+            <view wx:for="{{formTopicTags}}" wx:key="*this" class="mix-video__topic-tag">
+              <text>{{item}}</text>
+              <view class="mix-video__topic-remove" data-index="{{index}}" catchtap="removeTopicTag">
+                <t-icon name="close" size="22rpx" color="#008f72" />
+              </view>
+            </view>
+          </view>
+          <input
+            class="mix-video__topic-input"
+            confirm-type="done"
+            cursor-spacing="80"
+            placeholder="{{formTopicTags.length ? '继续添加话题' : '例如：同城获客、门店活动'}}"
+            value="{{topicInput}}"
+            bindinput="onTopicInput"
+            bindconfirm="commitTopicInput"
+            bindblur="commitTopicInput"
+          />
+        </view>
+        <view class="mix-video__field-label">文案</view>
+        <view class="mix-video__ai-notice">
+          <text class="mix-video__ai-badge">AI生成</text>
+          <text>如使用自动生成文案，内容由人工智能生成，请核验后提交制作</text>
+        </view>
+        <view class="mix-video__script-editor">
+          <textarea
+            class="mix-video__script-textarea"
+            maxlength="2000"
+            cursor-spacing="112"
+            adjust-position="{{true}}"
+            show-confirm-bar="{{false}}"
+            placeholder="请输入视频文案"
+            value="{{formScript}}"
+            bindinput="onScriptInput"
+            bindblur="onScriptBlur"
+          />
+          <view class="mix-video__script-editor-footer">
+            <text>适合数字人口播或素材混剪</text>
+            <text>{{scriptLength}}/2000</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="mix-video__section">
+        <view class="mix-video__section-head">
+          <view class="mix-video__section-title">选择配置</view>
+          <view
+            wx:if="{{productionType === 'oral'}}"
+            class="mix-video__preset-trigger"
+            bind:tap="openPresetPanel"
+          >
+            <text>选择已配置</text>
+            <t-icon name="chevron-down" size="24rpx" color="#008f72" />
+          </view>
+        </view>
+        <view class="mix-video__select-list">
+          <view
+            wx:if="{{productionType === 'oral'}}"
+            class="mix-video__select-row"
+            hover-class="mix-video__select-row--hover"
+            data-type="human"
+            bind:tap="openSelect"
+          >
+            <view class="mix-video__select-icon">
+              <t-icon name="user-avatar" size="34rpx" color="#12d6ad" />
+            </view>
+            <view class="mix-video__select-body">
+              <view class="mix-video__select-title">形象</view>
+              <view class="mix-video__select-value">{{selectedHumanName || '请选择已完成的形象'}}</view>
+            </view>
+            <image
+              wx:if="{{selectedHumanPreviewUrl}}"
+              class="mix-video__select-preview mix-video__select-preview--avatar"
+              src="{{selectedHumanPreviewUrl}}"
+              mode="aspectFill"
+              webp="{{true}}"
+            />
+            <t-icon name="chevron-right" size="32rpx" color="#7c8d92" />
+          </view>
+
+          <view
+            class="mix-video__select-row"
+            hover-class="mix-video__select-row--hover"
+            data-type="voice"
+            bind:tap="openSelect"
+          >
+            <view class="mix-video__select-icon">
+              <t-icon name="sound" size="34rpx" color="#12d6ad" />
+            </view>
+            <view class="mix-video__select-body">
+              <view class="mix-video__select-title">声音</view>
+              <view class="mix-video__select-value">{{selectedVoiceName || '请选择已完成的声音'}}</view>
+            </view>
+            <t-icon name="chevron-right" size="32rpx" color="#7c8d92" />
+          </view>
+
+          <view
+            class="mix-video__select-row"
+            hover-class="mix-video__select-row--hover"
+            data-type="videoTemplate"
+            bind:tap="openSelect"
+          >
+            <view class="mix-video__select-icon">
+              <t-icon name="video" size="34rpx" color="#12d6ad" />
+            </view>
+            <view class="mix-video__select-body">
+              <view class="mix-video__select-title">视频包装模板</view>
+              <view class="mix-video__select-value">{{selectedVideoTemplateName || '请选择视频包装模板'}}</view>
+            </view>
+            <image
+              wx:if="{{selectedVideoTemplatePreviewUrl}}"
+              class="mix-video__select-preview"
+              src="{{selectedVideoTemplatePreviewUrl}}"
+              mode="aspectFit"
+              webp="{{true}}"
+            />
+            <t-icon name="chevron-right" size="32rpx" color="#7c8d92" />
+          </view>
+
+          <view
+            class="mix-video__select-row"
+            hover-class="mix-video__select-row--hover"
+            data-type="coverTemplate"
+            bind:tap="openSelect"
+          >
+            <view class="mix-video__select-icon">
+              <t-icon name="image" size="34rpx" color="#12d6ad" />
+            </view>
+            <view class="mix-video__select-body">
+              <view class="mix-video__select-title">视频封面模板</view>
+              <view class="mix-video__select-value">{{selectedCoverTemplateName || '请选择视频封面模板'}}</view>
+            </view>
+            <image
+              wx:if="{{selectedCoverTemplatePreviewUrl}}"
+              class="mix-video__select-preview"
+              src="{{selectedCoverTemplatePreviewUrl}}"
+              mode="aspectFit"
+              webp="{{true}}"
+            />
+            <t-icon name="chevron-right" size="32rpx" color="#7c8d92" />
+          </view>
+        </view>
+      </view>
+
+      <view class="mix-video__section">
+        <view class="mix-video__section-head">
+          <view class="mix-video__section-title">封面图片</view>
+        </view>
+
+        <view wx:if="{{coverFile}}" class="mix-video__cover-preview">
+          <image
+            src="{{coverFile.path}}"
+            mode="aspectFit"
+            data-url="{{coverFile.path}}"
+            data-type="image"
+            bind:tap="previewMedia"
+          />
+          <view class="mix-video__cover-info">
+            <view>{{coverFile.metaText}}</view>
+          </view>
+          <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeCoverFile">
+            删除
+          </t-button>
+        </view>
+        <view wx:else class="mix-video__upload-card" hover-class="mix-video__upload-card--hover" bind:tap="chooseCoverFile">
+          <t-icon name="image" size="54rpx" color="#12d6ad" />
+          <view>上传封面图片</view>
+        </view>
+      </view>
+
+      <view class="mix-video__section">
+        <view class="mix-video__section-head">
+          <view class="mix-video__section-title">素材</view>
+          <view class="mix-video__section-subtitle">
+            {{materialTotalCount ? '已选择 ' + materialTotalCount + ' 个 · 总时长 ' + totalMaterialDurationText : '图片按 2 秒计，素材总时长不超过 5 分钟'}}
+          </view>
+        </view>
+
+        <view
+          class="mix-video__upload-card mix-video__upload-card--compact"
+          hover-class="mix-video__upload-card--hover"
+          data-type="material"
+          bind:tap="openSelect"
+        >
+          <t-icon name="folder" size="50rpx" color="#12d6ad" />
+          <view>选择素材</view>
+          <text>从素材管理中选择已上传的图片 / 视频</text>
+        </view>
+        <view wx:if="{{selectedMaterials.length}}" class="mix-video__materials">
+          <view wx:for="{{selectedMaterials}}" wx:key="id" class="mix-video__material">
+            <view
+              class="mix-video__material-thumb"
+              data-url="{{item.mediaUrl || item.url}}"
+              data-type="{{item.type}}"
+              catchtap="previewMedia"
+            >
+              <image
+                wx:if="{{item.previewUrl && item.previewType !== 'video'}}"
+                src="{{item.previewUrl}}"
+                mode="aspectFit"
+                data-url="{{item.mediaUrl || item.url}}"
+                data-type="{{item.type}}"
+                catchtap="previewMedia"
+              />
+              <video
+                wx:else
+                src="{{item.mediaUrl || item.url || item.previewUrl}}"
+                object-fit="contain"
+                show-center-play-btn="{{false}}"
+                controls="{{false}}"
+                data-url="{{item.mediaUrl || item.url || item.previewUrl}}"
+                data-type="{{item.type}}"
+                catchtap="previewMedia"
+              />
+              <view wx:if="{{item.type === 'video'}}" class="mix-video__material-play">
+                <t-icon name="play-circle" size="38rpx" color="#fff" />
+              </view>
+              <view class="mix-video__material-type">已选</view>
+            </view>
+            <view class="mix-video__material-body">
+              <view class="mix-video__material-name">{{item.metaText}}</view>
+            </view>
+            <t-button
+              icon="delete"
+              size="extra-small"
+              theme="danger"
+              variant="text"
+              data-index="{{index}}"
+              bind:tap="removeSelectedMaterial"
+            />
+          </view>
+        </view>
+
+        <view class="mix-video__upload-card" hover-class="mix-video__upload-card--hover" bind:tap="chooseMaterials">
+          <t-icon name="upload" size="54rpx" color="#12d6ad" />
+          <view>添加图片 / 视频素材</view>
+          <text>单个视频不超过 60 秒；总时长不超过 5 分钟</text>
+        </view>
+        <view wx:if="{{materials.length}}" class="mix-video__materials">
+          <view wx:for="{{materials}}" wx:key="id" class="mix-video__material">
+            <view
+              class="mix-video__material-thumb"
+              data-url="{{item.mediaUrl || item.path || item.previewUrl}}"
+              data-type="{{item.type}}"
+              catchtap="previewMedia"
+            >
+              <image
+                wx:if="{{item.previewUrl && item.previewType !== 'video'}}"
+                src="{{item.previewUrl}}"
+                mode="aspectFit"
+                data-url="{{item.mediaUrl || item.path || item.previewUrl}}"
+                data-type="{{item.type}}"
+                catchtap="previewMedia"
+              />
+              <video
+                wx:else
+                src="{{item.mediaUrl || item.path || item.previewUrl}}"
+                object-fit="contain"
+                show-center-play-btn="{{false}}"
+                controls="{{false}}"
+                data-url="{{item.mediaUrl || item.path || item.previewUrl}}"
+                data-type="{{item.type}}"
+                catchtap="previewMedia"
+              />
+              <view wx:if="{{item.type === 'video'}}" class="mix-video__material-play">
+                <t-icon name="play-circle" size="38rpx" color="#fff" />
+              </view>
+              <view class="mix-video__material-type">
+                {{item.uploadStatus === 'success' ? '已上传' : (item.uploadStatus === 'failed' ? '失败' : (item.type === 'image' ? '图片' : '视频'))}}
+              </view>
+            </view>
+            <view class="mix-video__material-body">
+              <view class="mix-video__material-name">{{item.metaText}}</view>
+              <view wx:if="{{item.uploadError}}" class="mix-video__material-error">{{item.uploadError}}</view>
+            </view>
+            <t-button
+              icon="delete"
+              size="extra-small"
+              theme="danger"
+              variant="text"
+              data-index="{{index}}"
+              bind:tap="removeMaterial"
+            />
+          </view>
+        </view>
+      </view>
+
+      <view class="mix-video__submit-action">
+        <view class="mix-video__submit-draft">
+          <t-button
+            loading="{{isSavingDraft}}"
+            disabled="{{isSubmitting || isSavingDraft}}"
+            size="large"
+            theme="light"
+            variant="outline"
+            block
+            bind:tap="saveCreateDraft"
+          >
+            暂存
+          </t-button>
+        </view>
+        <view class="mix-video__submit-main">
+          <t-button
+            loading="{{isSubmitting}}"
+            disabled="{{isSubmitting || isSavingDraft}}"
+            size="large"
+            theme="primary"
+            block
+            bind:tap="submitCreate"
+          >
+            提交
+          </t-button>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>
+
+<view wx:if="{{presetPanelVisible}}" class="mix-video-preset">
+  <view class="mix-video-preset__mask" catchtap="closePresetPanel"></view>
+  <view class="mix-video-preset__sheet" catchtouchmove="noop">
+    <view class="mix-video-preset__handle"></view>
+    <view class="mix-video-preset__head">
+      <view>
+        <view class="mix-video-preset__title">选择配置</view>
+        <view class="mix-video-preset__desc">应用后仍可单独修改形象、声音和包装模板</view>
+      </view>
+      <view class="mix-video-preset__close" catchtap="closePresetPanel">
+        <t-icon name="close" size="36rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <scroll-view scroll-y class="mix-video-preset__list">
+      <view
+        wx:for="{{presetList}}"
+        wx:key="id"
+        class="mix-video-preset__item"
+        hover-class="mix-video-preset__item--hover"
+        data-index="{{index}}"
+        catchtap="selectTeamVideoPreset"
+      >
+        <view class="mix-video-preset__cover">
+          <image wx:if="{{item.coverUrl}}" src="{{item.coverUrl}}" mode="aspectFill" webp="{{true}}" />
+          <t-icon wx:else name="user-avatar" size="40rpx" color="#12d6ad" />
+        </view>
+        <view class="mix-video-preset__body">
+          <view class="mix-video-preset__top">
+            <view class="mix-video-preset__name">{{item.humanName}}</view>
+            <view wx:if="{{item.isDefault}}" class="mix-video-preset__badge">默认</view>
+          </view>
+          <view class="mix-video-preset__meta">声音：{{item.voiceName}}</view>
+          <view class="mix-video-preset__meta">{{item.videoTemplateName}} · {{item.coverTemplateName}}</view>
+        </view>
+        <t-icon name="chevron-right" size="32rpx" color="#7c8d92" />
+      </view>
+
+      <view wx:if="{{isLoadingPresets}}" class="mix-video-preset__empty">正在加载配置...</view>
+      <view wx:elif="{{presetErrorText}}" class="mix-video-preset__empty">
+        <view>{{presetErrorText}}</view>
+        <t-button size="small" theme="primary" bind:tap="loadTeamVideoPresets">重试</t-button>
+      </view>
+      <view wx:elif="{{!presetList.length}}" class="mix-video-preset__empty">暂无已配置的包装设置</view>
+    </scroll-view>
+  </view>
+</view>
+
+<view wx:if="{{publishPanelVisible}}" class="mix-video-publish">
+  <view class="mix-video-publish__mask" catchtap="closePublishPanel"></view>
+  <view class="mix-video-publish__sheet" catchtouchmove="noop">
+    <view class="mix-video-publish__handle"></view>
+    <view class="mix-video-publish__head">
+      <view>
+        <view class="mix-video-publish__title">发布设置</view>
+        <view class="mix-video-publish__desc">{{pendingPublishTitle || '选择账号和发布时间'}}</view>
+      </view>
+      <view class="mix-video-publish__close" catchtap="closePublishPanel">
+        <t-icon name="close" size="36rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <view class="mix-video-publish__section-title">发布账号</view>
+    <scroll-view scroll-y class="mix-video-publish__accounts">
+      <view
+        wx:for="{{publishAccounts}}"
+        wx:key="id"
+        class="mix-video-publish__account {{selectedPublishAccountId === item.id ? 'is-active' : ''}}"
+        hover-class="mix-video-publish__account--hover"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        catchtap="selectPublishAccount"
+      >
+        <view class="mix-video-publish__account-avatar">{{item.shortName}}</view>
+        <view class="mix-video-publish__account-name">{{item.name}}</view>
+        <t-icon
+          wx:if="{{selectedPublishAccountId === item.id}}"
+          name="check-circle-filled"
+          size="34rpx"
+          color="#12d6ad"
+        />
+      </view>
+      <view wx:if="{{isLoadingPublishAccounts}}" class="mix-video-publish__empty">正在加载发布账号...</view>
+      <view wx:elif="{{!publishAccounts.length}}" class="mix-video-publish__empty">暂无可选发布账号</view>
+    </scroll-view>
+
+    <view class="mix-video-publish__section-title">发布时间</view>
+    <view class="mix-video-publish__time-grid">
+      <picker mode="date" value="{{publishDate}}" start="{{publishDate}}" bindchange="onPublishDateChange">
+        <view class="mix-video-publish__time-card" hover-class="mix-video-publish__time-card--hover">
+          <view class="mix-video-publish__time-label">日期</view>
+          <view class="mix-video-publish__time-value">{{publishDate}}</view>
+        </view>
+      </picker>
+      <picker mode="time" value="{{publishTime}}" bindchange="onPublishTimeChange">
+        <view class="mix-video-publish__time-card" hover-class="mix-video-publish__time-card--hover">
+          <view class="mix-video-publish__time-label">时间</view>
+          <view class="mix-video-publish__time-value">{{publishTime}}</view>
+        </view>
+      </picker>
+    </view>
+
+    <view class="mix-video-publish__actions">
+      <t-button size="large" theme="light" block disabled="{{isPublishingVideo}}" bind:tap="closePublishPanel">
+        取消
+      </t-button>
+      <t-button
+        size="large"
+        theme="primary"
+        block
+        loading="{{isPublishingVideo}}"
+        disabled="{{!selectedPublishAccountId || !selectedPublishAccount || !publishDate || !publishTime || isPublishingVideo || isLoadingPublishAccounts}}"
+        bind:tap="publishDetailVideo"
+      >
+        确认发布
+      </t-button>
+    </view>
+  </view>
+</view>

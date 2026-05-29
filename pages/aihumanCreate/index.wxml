@@ -1,0 +1,202 @@
+<t-navbar title="{{title}}" left-arrow />
+
+<view class="aihuman-create">
+  <view class="aihuman-create__header">
+    <view class="aihuman-create__title">{{title}}</view>
+    <view class="aihuman-create__desc">{{desc}}</view>
+  </view>
+
+  <view wx:if="{{type === 'human'}}" class="aihuman-create__ai-notice aihuman-create__ai-notice--prominent">
+    <text class="aihuman-create__ai-badge">AI生成</text>
+    <text>本功能将基于本人授权素材生成数字人形象，请确认授权并核验生成内容</text>
+  </view>
+  <view wx:elif="{{type === 'voice'}}" class="aihuman-create__ai-notice aihuman-create__ai-notice--prominent">
+    <text class="aihuman-create__ai-badge">AI生成</text>
+    <text>本功能将基于本人授权声音素材生成克隆声音，请确认授权并核验生成内容</text>
+  </view>
+
+  <block wx:if="{{type === 'human'}}">
+    <view class="aihuman-create__panel">
+      <view class="aihuman-create__label">姓名</view>
+      <t-input borderless clearable placeholder="请输入姓名" value="{{userName}}" bindchange="onNameChange" />
+    </view>
+
+    <view class="aihuman-create__panel">
+      <view class="aihuman-create__step">
+        <view class="aihuman-create__step-index">1</view>
+        <view>
+          <view class="aihuman-create__label aihuman-create__label--step">{{videoTitle}}</view>
+          <view class="aihuman-create__step-desc">录制或上传清晰正脸形象视频，时长不超过 2 分钟</view>
+        </view>
+      </view>
+      <view wx:if="{{video}}" class="aihuman-create__video-wrap">
+        <video
+          class="aihuman-create__video"
+          src="{{video.path}}"
+          controls="{{true}}"
+          object-fit="cover"
+          show-center-play-btn="{{true}}"
+        />
+        <view class="aihuman-create__video-meta">
+          <text>{{video.durationText}}</text>
+          <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeProfileVideo">
+            删除
+          </t-button>
+        </view>
+      </view>
+      <view wx:else class="aihuman-create__empty-video">
+        <view class="aihuman-create__empty-video-content">
+          <t-icon name="user-avatar" size="72rpx" color="#12d6ad" />
+          <view class="aihuman-create__empty-video-text">添加形象视频</view>
+        </view>
+      </view>
+      <view class="aihuman-create__actions">
+        <t-button icon="camera" size="medium" theme="primary" bind:tap="recordProfileVideo"> 录制 </t-button>
+        <t-button icon="upload" size="medium" theme="light" bind:tap="chooseProfileVideo"> 上传 </t-button>
+      </view>
+    </view>
+
+    <view class="aihuman-create__panel">
+      <view class="aihuman-create__step">
+        <view class="aihuman-create__step-index">2</view>
+        <view>
+          <view class="aihuman-create__label aihuman-create__label--step">授权视频文件</view>
+          <view class="aihuman-create__step-desc">请本人按下方文案录制授权视频，时长不超过 2 分钟</view>
+        </view>
+      </view>
+      <view class="aihuman-create__script">
+        <view wx:for="{{authorizationLines}}" wx:key="*this">{{item}}</view>
+      </view>
+      <view wx:if="{{authorizationVideo}}" class="aihuman-create__video-wrap aihuman-create__video-wrap--auth">
+        <video
+          class="aihuman-create__video"
+          src="{{authorizationVideo.path}}"
+          controls="{{true}}"
+          object-fit="cover"
+          show-center-play-btn="{{true}}"
+        />
+        <view class="aihuman-create__video-meta">
+          <text>{{authorizationVideo.durationText}}</text>
+          <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeAuthorizationVideo">
+            删除
+          </t-button>
+        </view>
+      </view>
+      <view wx:else class="aihuman-create__empty-video aihuman-create__empty-video--auth">
+        <view class="aihuman-create__empty-video-content">
+          <t-icon name="video" size="72rpx" color="#12d6ad" />
+          <view class="aihuman-create__empty-video-text">添加授权视频</view>
+        </view>
+      </view>
+      <view class="aihuman-create__actions">
+        <t-button icon="camera" size="medium" theme="primary" bind:tap="recordAuthorizationVideo"> 录制 </t-button>
+        <t-button icon="upload" size="medium" theme="light" bind:tap="chooseAuthorizationVideo"> 上传 </t-button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{type === 'voice'}}">
+    <view class="aihuman-create__panel">
+      <view class="aihuman-create__label">录制要求</view>
+      <view class="aihuman-create__requirements">
+        <view class="aihuman-create__requirement">
+          <text class="aihuman-create__requirement-dot"></text>
+          <text>环境清晰，无明显背景噪音</text>
+        </view>
+        <view class="aihuman-create__requirement">
+          <text class="aihuman-create__requirement-dot"></text>
+          <text>使用正常语速和音量说话</text>
+        </view>
+        <view class="aihuman-create__requirement">
+          <text class="aihuman-create__requirement-dot"></text>
+          <text>声音时长不超过 2 分钟</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="aihuman-create__panel">
+      <view class="aihuman-create__label">声音文件</view>
+      <view wx:if="{{audioFile}}" class="aihuman-create__audio-file">
+        <t-icon name="sound" size="48rpx" color="#12d6ad" />
+        <view class="aihuman-create__audio-info">
+          <view class="aihuman-create__audio-name">{{audioFile.name}}</view>
+          <view class="aihuman-create__audio-duration">时长：{{audioFile.durationText}}</view>
+        </view>
+        <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeAudioFile">
+          删除
+        </t-button>
+      </view>
+      <view wx:else class="aihuman-create__empty-audio">
+        <view class="aihuman-create__empty-audio-icon">
+          <t-icon name="microphone" size="64rpx" color="#12d6ad" />
+        </view>
+        <view class="aihuman-create__empty-audio-text">
+          {{isRecording ? '正在录音 ' + recordingText : '录制或上传声音文件'}}
+        </view>
+        <view class="aihuman-create__empty-audio-tip">最长 2:00，支持 mp3 / wav / m4a / aac</view>
+      </view>
+      <view class="aihuman-create__actions">
+        <t-button wx:if="{{!isRecording}}" icon="microphone" size="medium" theme="primary" bind:tap="startRecording">
+          开始录音
+        </t-button>
+        <t-button wx:else icon="pause-circle" size="medium" theme="danger" bind:tap="stopRecording">
+          停止录音
+        </t-button>
+        <t-button disabled="{{isRecording}}" icon="upload" size="medium" theme="light" bind:tap="chooseAudioFile">
+          上传文件
+        </t-button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="aihuman-create__panel">
+      <view class="aihuman-create__label">制作确认</view>
+      <view class="aihuman-create__field-label">标题</view>
+      <t-input
+        borderless
+        clearable
+        placeholder="请输入视频标题"
+        value="{{generatedTitle}}"
+        bindchange="onGeneratedTitleChange"
+      />
+      <view class="aihuman-create__field-label">话题</view>
+      <t-input
+        borderless
+        clearable
+        placeholder="例如：同城获客、门店活动"
+        value="{{generatedTopic}}"
+        bindchange="onGeneratedTopicChange"
+      />
+      <view class="aihuman-create__field-label">文案</view>
+      <view class="aihuman-create__ai-notice">
+        <text class="aihuman-create__ai-badge">AI生成</text>
+        <text>如使用自动生成文案，内容由人工智能生成，请核验后提交制作</text>
+      </view>
+      <t-textarea
+        disableDefaultPadding="{{true}}"
+        indicator
+        maxlength="2000"
+        placeholder="请输入视频文案"
+        value="{{generatedContent}}"
+        bind:change="onGeneratedContentChange"
+      />
+      <view class="aihuman-create__single-action">
+        <t-button block theme="light" bind:tap="backToVideoChat">返回聊天修改</t-button>
+      </view>
+    </view>
+  </block>
+</view>
+
+<view class="aihuman-create-submit">
+  <t-button
+    block
+    disabled="{{!canSubmit || isSubmitting || isUploadingMedia}}"
+    loading="{{isSubmitting || isUploadingMedia}}"
+    size="large"
+    theme="primary"
+    bind:tap="submitCreate"
+  >
+    {{isUploadingMedia ? '文件上传中' : '提交制作'}}
+  </t-button>
+</view>

@@ -1,7 +1,17 @@
 <view class="home-card">
-  <t-image t-class="home-card__image" src="{{url}}" mode="aspectFill" />
+  <video
+    wx:if="{{videoUrl}}"
+    class="home-card__media"
+    src="{{videoUrl}}"
+    poster="{{url}}"
+    controls="{{true}}"
+    object-fit="cover"
+    show-center-play-btn="{{true}}"
+    show-fullscreen-btn="{{true}}"
+  />
+  <t-image wx:else t-class="home-card__media" src="{{url}}" mode="aspectFill" />
   <view class="home-card__info">
-    <text>{{desc}}</text>
+    <text class="home-card__desc">{{desc}}</text>
     <view class="home-card__tag-group">
       <t-tag wx:for="{{tags}}" wx:key="index" size="small" variant="light" theme="{{item.theme}}">{{item.text}}</t-tag>
     </view>

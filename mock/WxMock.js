@@ -4,8 +4,7 @@ var Mock = require('./mock.js');
 Object.defineProperty(wx, 'request', { writable: true });
 wx.request = function (config) {
   if (typeof Mock._mocked[config.url] == 'undefined') {
-    __request(config);
-    return;
+    return __request(config);
   }
   var resTemplate = Mock._mocked[config.url].template;
   var response = Mock.mock(resTemplate);
@@ -15,5 +14,10 @@ wx.request = function (config) {
   if (typeof config.complete == 'function') {
     config.complete(response);
   }
+  return {
+    abort: function () {},
+    onChunkReceived: function () {},
+    onHeadersReceived: function () {},
+  };
 };
 module.exports = Mock;

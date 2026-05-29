@@ -1,0 +1,147 @@
+<t-navbar title="训练数字人" left-arrow />
+
+<view class="digital-human">
+  <view class="digital-human__header">
+    <view class="digital-human__title">定制数字人</view>
+    <view class="digital-human__status">视频时长上限 2 分钟</view>
+  </view>
+
+  <view class="digital-human__ai-notice">
+    <text class="digital-human__ai-badge">AI生成</text>
+    <text>本功能将基于本人授权素材生成数字人形象，请确认授权并核验生成内容</text>
+  </view>
+
+  <view class="digital-human__panel">
+    <view class="digital-human__field-title">姓名</view>
+    <t-input borderless clearable placeholder="请输入姓名" value="{{userName}}" bindchange="onNameChange" />
+  </view>
+
+  <view class="digital-human__panel">
+    <view class="digital-human__field-title">个人形象视频</view>
+    <view wx:if="{{profileVideo}}" class="digital-human__video-wrap">
+      <video
+        class="digital-human__video"
+        src="{{profileVideo.path}}"
+        controls="{{true}}"
+        object-fit="cover"
+        show-center-play-btn="{{true}}"
+      />
+      <view class="digital-human__video-meta">
+        <text>{{profileVideo.durationText}}</text>
+        <t-button
+          data-type="profileVideo"
+          icon="delete"
+          size="extra-small"
+          theme="danger"
+          variant="text"
+          bindtap="removeVideo"
+        >
+          删除
+        </t-button>
+      </view>
+    </view>
+    <view wx:else class="digital-human__empty-video">
+      <t-icon name="user-avatar" size="72rpx" color="#12d6ad" />
+    </view>
+    <view class="digital-human__actions">
+      <t-button
+        data-source="camera"
+        data-type="profileVideo"
+        icon="camera"
+        size="medium"
+        theme="primary"
+        bindtap="chooseVideo"
+      >
+        录制
+      </t-button>
+      <t-button
+        data-source="album"
+        data-type="profileVideo"
+        icon="upload"
+        size="medium"
+        theme="light"
+        bindtap="chooseVideo"
+      >
+        上传
+      </t-button>
+    </view>
+  </view>
+
+  <view class="digital-human__panel">
+    <view class="digital-human__field-title">授权文案</view>
+    <view class="digital-human__script">
+      <view wx:for="{{authorizationLines}}" wx:key="index">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="digital-human__panel">
+    <view class="digital-human__field-title">授权视频</view>
+    <view wx:if="{{authorizationVideo}}" class="digital-human__video-wrap">
+      <video
+        class="digital-human__video"
+        src="{{authorizationVideo.path}}"
+        controls="{{true}}"
+        object-fit="cover"
+        show-center-play-btn="{{true}}"
+      />
+      <view class="digital-human__video-meta">
+        <text>{{authorizationVideo.durationText}}</text>
+        <t-button
+          data-type="authorizationVideo"
+          icon="delete"
+          size="extra-small"
+          theme="danger"
+          variant="text"
+          bindtap="removeVideo"
+        >
+          删除
+        </t-button>
+      </view>
+    </view>
+    <view wx:else class="digital-human__empty-video">
+      <t-icon name="video" size="72rpx" color="#12d6ad" />
+    </view>
+    <view class="digital-human__actions">
+      <t-button
+        data-source="camera"
+        data-type="authorizationVideo"
+        icon="camera"
+        size="medium"
+        theme="primary"
+        bindtap="chooseVideo"
+      >
+        录制
+      </t-button>
+      <t-button
+        data-source="album"
+        data-type="authorizationVideo"
+        icon="upload"
+        size="medium"
+        theme="light"
+        bindtap="chooseVideo"
+      >
+        上传
+      </t-button>
+    </view>
+  </view>
+
+  <view wx:if="{{trainingResult}}" class="digital-human__panel">
+    <view class="digital-human__field-title">训练任务</view>
+    <view class="digital-human__result">
+      <view>形象任务：{{trainingResult.human.taskId || '已提交'}}</view>
+    </view>
+  </view>
+</view>
+
+<view class="digital-human-submit">
+  <t-button
+    block
+    disabled="{{!canSubmit || isSubmitting}}"
+    loading="{{isSubmitting}}"
+    size="large"
+    theme="primary"
+    bindtap="submitTraining"
+  >
+    提交训练数字人
+  </t-button>
+</view>

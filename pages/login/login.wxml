@@ -1,80 +1,78 @@
-<t-navbar left-arrow />
+<t-navbar left-arrow delta="{{0}}" bind:go-back="handleBack" />
 <view class="page login">
-  <view class="login__title"> 欢迎登录 TDsign </view>
-  <view class="login__content">
-    <view class="login__input">
-      <view class="login__password" wx:if="{{isPasswordLogin}}">
-        <t-input
-          label="账号"
-          placeholder="请输入手机号/邮箱"
-          value="{{passwordInfo.account}}"
-          bindchange="onAccountChange"
-        ></t-input>
-        <t-input
-          label="密码"
-          placeholder="请输入密码"
-          type="password"
-          clearable
-          value="{{passwordInfo.password}}"
-          bindchange="onPasswordChange"
-        />
-      </view>
-
-      <t-input wx:else value="{{phoneNumber}}" placeholder="请输入手机号" type="number" bindchange="onPhoneInput">
-        <view slot="label" class="input-label">
-          <text>+86</text>
-          <t-icon name="caret-down-small" size="40rpx" class="input-iconl"></t-icon>
-        </view>
-      </t-input>
+  <view class="login__hero">
+    <view class="login__brand-row">
+      <image class="login__logo" src="/static/icon_td.png" mode="aspectFit" />
+      <view class="login__brand-name">亿秀流量</view>
     </view>
-
-    <view class="login__tips">未注册的手机号验证通过后将自动注册</view>
-
-    <t-radio-group allow-uncheck borderless value="{{radioValue}}" bind:change="onCheckChange">
-      <t-radio
-        label="同意《协议条款》"
-        value="agree"
-        t-class="radio-class"
-        t-class-icon="radio-class-icon"
-        t-class-label="radio-class-label"
-      />
-    </t-radio-group>
-
-    <view class="login__button">
-      <t-button theme="primary" size="large" block disabled="{{!isSubmit}}" bindtap="login">
-        {{ isPasswordLogin ? '登录' : '验证并登录' }}
-      </t-button>
-    </view>
-
-    <view class="login__password--forget" wx:if="{{isPasswordLogin}}">
-      <text>忘记密码？</text>
-      <t-link theme="primary" size="small">找回密码</t-link>
+    <view class="login__title">数字人创作工作台</view>
+    <view class="login__desc">登录后管理形象训练、声音训练和视频生成任务</view>
+    <view class="login__tag-row">
+      <view class="login__tag">AI形象</view>
+      <view class="login__tag">声音训练</view>
+      <view class="login__tag">视频生成</view>
     </view>
   </view>
 
-  <view class="login__others">
-    <text class="login__others-label">其他方式</text>
-    <view class="login__others-buttons">
-      <t-button class="button" variant="outline" theme="default" size="medium" shape="round" bindtap="changeLogin">
-        {{isPasswordLogin ? '验证码登录' : '密码登录' }}
-      </t-button>
-      <t-button
-        class="button"
-        variant="outline"
-        theme="default"
-        size="medium"
-        icon="logo-wechat-stroke"
-        shape="circle"
-      ></t-button>
-      <t-button class="button" variant="outline" theme="default" size="medium" icon="logo-qq" shape="circle"></t-button>
-      <t-button
-        class="button"
-        variant="outline"
-        theme="default"
-        size="medium"
-        icon="logo-wecom"
-        shape="circle"
-      ></t-button>
+  <view class="login__content">
+    <view class="login__panel">
+      <view class="login__panel-title">完善账号身份</view>
+      <view class="login__profile-row">
+        <button class="login__avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+          <image wx:if="{{avatarUrl}}" class="login__avatar" src="{{avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="login__avatar-placeholder">头像</view>
+        </button>
+        <view class="login__profile-text">
+          <view class="login__profile-title">头像</view>
+          <view class="login__profile-note">
+            <block wx:if="{{avatarUrl}}">已选择</block>
+            <block wx:if="{{!avatarUrl}}">请选择头像</block>
+          </view>
+        </view>
+      </view>
+
+      <view class="login__field">
+        <view class="login__field-label">昵称</view>
+        <t-input
+          borderless
+          clearable
+          placeholder="请输入昵称"
+          type="nickname"
+          value="{{nickname}}"
+          bindchange="onNicknameChange"
+        />
+      </view>
+
+      <view class="login__agreement">
+        <t-radio-group allow-uncheck borderless value="{{radioValue}}" bind:change="onCheckChange">
+          <t-radio
+            label=""
+            value="agree"
+            t-class="radio-class"
+            t-class-icon="radio-class-icon"
+            t-class-label="radio-class-label"
+          />
+        </t-radio-group>
+        <view class="login__agreement-text" bind:tap="toggleAgreement">
+          我已阅读并同意
+          <text class="login__agreement-link" catchtap="openUserAgreement">《用户服务协议》</text>
+          和
+          <text class="login__agreement-link" catchtap="openPrivacyPolicy">《隐私政策》</text>
+        </view>
+      </view>
+
+      <view class="login__button">
+        <t-button
+          theme="primary"
+          size="large"
+          block
+          disabled="{{!avatarUrl || !nickname || !isCheck || isSubmitting}}"
+          loading="{{isSubmitting}}"
+          bindtap="login"
+        >
+          立即登录
+        </t-button>
+      </view>
     </view>
   </view>
 </view>

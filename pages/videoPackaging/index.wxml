@@ -1,0 +1,44 @@
+<t-navbar title="视频包装" left-arrow />
+
+<view class="template-page">
+  <view class="template-page__header">
+    <view class="template-page__title">视频包装</view>
+    <view class="template-page__desc">管理视频包装模板</view>
+  </view>
+
+  <view wx:if="{{isLoading}}" class="template-page__state">
+    <view class="template-page__state-title">模板加载中</view>
+    <view class="template-page__state-desc">正在同步视频包装模板</view>
+  </view>
+
+  <view wx:elif="{{list.length}}" class="template-page__grid">
+    <view wx:for="{{list}}" wx:key="id" class="template-page__item" hover-class="template-page__item--hover">
+      <view class="template-page__media">
+        <image
+          wx:if="{{item.previewUrl}}"
+          class="template-page__image"
+          src="{{item.previewUrl}}"
+          mode="aspectFit"
+          webp="{{true}}"
+        />
+        <view wx:else class="template-page__placeholder">
+          <t-icon name="video" size="64rpx" color="#12d6ad" />
+        </view>
+      </view>
+      <view class="template-page__item-body">
+        <view class="template-page__item-head">
+          <view class="template-page__item-title">{{item.title}}</view>
+        </view>
+        <view wx:if="{{item.desc}}" class="template-page__item-desc">{{item.desc}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="template-page__state">
+    <view class="template-page__state-title">{{errorText || '暂无视频包装模板'}}</view>
+    <view class="template-page__state-desc">
+      {{errorText ? '下拉页面可重新刷新列表' : '模板会在接口返回后展示在这里'}}
+    </view>
+    <t-button wx:if="{{errorText}}" theme="primary" size="medium" bind:tap="loadList">重试</t-button>
+  </view>
+</view>

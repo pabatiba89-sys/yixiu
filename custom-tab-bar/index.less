@@ -1,10 +1,19 @@
 @import '/variable.less';
 
 .custom-tab-bar {
-  --td-tab-bar-height: @tab-bar-height;
+  --td-tab-bar-height: calc(112rpx + env(safe-area-inset-bottom));
+  --td-tab-bar-bg-color: rgba(255, 255, 255, 0.96);
+  --td-tab-bar-border-color: rgba(20, 28, 24, 0.06);
+  --td-tab-bar-active-color: @brand7-normal;
+  --td-tab-bar-color: @gy3;
+  --td-tab-bar-item-active-bg: transparent;
+
+  overflow: hidden;
+  border-top: 1rpx solid rgba(20, 28, 24, 0.06);
+  box-shadow: 0 -10rpx 28rpx rgba(20, 28, 24, 0.065);
 
   &-item {
     margin: 0;
-    padding: 16rpx 24rpx;
+    padding: 12rpx 24rpx;
   }
 }

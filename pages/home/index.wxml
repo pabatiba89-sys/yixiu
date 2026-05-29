@@ -1,48 +1,139 @@
-<nav nav-type="search" />
-<view class="home-container">
-  <view class="home-content">
-    <t-tabs defaultValue="recommend">
-      <t-tab-panel label="推荐" value="recommend">
-        <t-pull-down-refresh
-          value="{{enable}}"
-          bind:refresh="onRefresh"
-          loadingTexts="{{['下拉刷新', '松手刷新', '正在刷新', '刷新完成']}}"
-        >
-          <view class="home-card-list">
-            <t-swiper
-              list="{{swiperList}}"
-              navigation="{{ { type: 'dots-bar' } }}"
-              height="488rpx"
-              style="width: 340rpx"
-            />
-            <card
-              wx:for="{{cardInfo}}"
-              wx:key="index"
-              desc="{{item.desc}}"
-              url="{{item.url}}"
-              tags="{{item.tags}}"
-            />
+<view class="home">
+  <view class="home__safe-top" />
+
+  <view class="home__hero">
+    <view class="home__hero-copy">
+      <view class="home__hero-title">亿秀 AI 视频工作台</view>
+      <view class="home__hero-subtitle">热点点一下，爆款文案就生成，选择数字人，素材和模板自动就位，下一条视频就有了。</view>
+    </view>
+
+    <view
+      class="home__hero-visual"
+      hover-class="home__hero-visual--hover"
+      data-url="{{hotTrackingUrl}}"
+      data-tab="1"
+      bind:tap="navigateByDataset"
+    >
+      <image class="home__hero-image" src="/static/home/swiper0.png" mode="aspectFill" />
+      <view class="home__visual-vignette" />
+      <view class="home__motion-flow">
+        <view class="home__motion-track">
+          <view wx:for="{{heroSlides}}" wx:key="id" class="home__motion-frame">
+            <image src="{{item.image}}" mode="aspectFill" />
+            <view class="home__motion-copy">
+              <view class="home__motion-title">{{item.title}}</view>
+              <view class="home__motion-desc">{{item.desc}}</view>
+            </view>
           </view>
-        </t-pull-down-refresh>
-      </t-tab-panel>
-      <t-tab-panel label="我的关注" value="follow">
-        <view class="home-card-list">
-          <card
-            wx:for="{{focusCardInfo}}"
-            wx:key="index"
-            desc="{{item.desc}}"
-            url="{{item.url}}"
-            tags="{{item.tags}}"
-          />
         </view>
-      </t-tab-panel>
-    </t-tabs>
+      </view>
+      <view class="home__visual-line" />
+    </view>
+
+    <view class="home__stats">
+      <view
+        wx:for="{{heroStats}}"
+        wx:key="label"
+        class="home__stat"
+        hover-class="home__stat--hover"
+        data-url="{{item.url}}"
+        data-tab="1"
+        bind:tap="navigateByDataset"
+      >
+        <view class="home__stat-value">{{item.value}}</view>
+        <view class="home__stat-label">{{item.label}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="home__section home__brand">
+    <view class="home__section-head">
+      <view>
+        <view class="home__section-title">零散时间，也有产出</view>
+        <view class="home__section-desc">把亿秀系统放进口袋里，每个空档都能推进一条能承接流量的视频</view>
+      </view>
+    </view>
+    <view class="home__brand-grid">
+      <view wx:for="{{brandStories}}" wx:key="title" class="home__brand-card">
+        <image class="home__brand-image" src="{{item.image}}" mode="aspectFill" />
+        <view class="home__brand-body">
+          <view class="home__brand-title">{{item.title}}</view>
+          <view class="home__brand-desc">{{item.desc}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="home__section">
+    <view class="home__section-head">
+      <view>
+        <view class="home__section-title">资产与模板</view>
+        <view class="home__section-desc">先把形象、声音、素材和包装准备好，生成会更顺手</view>
+      </view>
+    </view>
+    <view class="home__asset-grid">
+      <view
+        wx:for="{{assetActions}}"
+        wx:key="title"
+        class="home__asset-card"
+        hover-class="home__asset-card--hover"
+        data-url="{{item.url}}"
+        bind:tap="navigateByDataset"
+      >
+        <view class="home__asset-icon">
+          <t-icon name="{{item.icon}}" size="32rpx" color="#00a884" />
+        </view>
+        <view class="home__asset-body">
+          <view class="home__asset-title">{{item.title}}</view>
+          <view class="home__asset-desc">{{item.desc}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="home__section home__workflow">
+    <view class="home__section-head">
+      <view>
+        <view class="home__section-title">推荐流程</view>
+        <view class="home__section-desc">从选题到成片，按这三步走</view>
+      </view>
+    </view>
+    <view class="home__step-list">
+      <view wx:for="{{workflowSteps}}" wx:key="number" class="home__step">
+        <view class="home__step-number">{{item.number}}</view>
+        <view class="home__step-body">
+          <view class="home__step-title">{{item.title}}</view>
+          <view class="home__step-desc">{{item.desc}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="home__section">
+    <view class="home__section-head">
+      <view>
+        <view class="home__section-title">管理中心</view>
+        <view class="home__section-desc">查看生成结果和账号权益</view>
+      </view>
+    </view>
+    <view class="home__manage-list">
+      <view
+        wx:for="{{managementActions}}"
+        wx:key="title"
+        class="home__manage-item"
+        hover-class="home__manage-item--hover"
+        data-url="{{item.url}}"
+        bind:tap="navigateByDataset"
+      >
+        <view class="home__manage-icon">
+          <t-icon name="{{item.icon}}" size="32rpx" color="#51646b" />
+        </view>
+        <view class="home__manage-body">
+          <view class="home__manage-title">{{item.title}}</view>
+          <view class="home__manage-desc">{{item.desc}}</view>
+        </view>
+        <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+      </view>
+    </view>
   </view>
 </view>
-
-<view class="home-release">
-  <t-button theme="primary" size="large" icon="add" shape="round" bindtap="goRelease">
-    发布
-  </t-button>
-</view>
-<t-message id="t-message" />

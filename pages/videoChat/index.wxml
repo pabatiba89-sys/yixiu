@@ -1,0 +1,165 @@
+<t-navbar title="{{title}}" left-arrow />
+
+<view class="video-chat">
+  <view class="video-chat__header">
+    <view class="video-chat__title">{{title}}</view>
+    <view wx:if="{{flowTopic}}" class="video-chat__flow-topic">热点：{{flowTopic}}</view>
+    <view wx:if="{{!instructionSetId && !instructionSetTitle}}" class="video-chat__desc">
+      输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案
+    </view>
+    <view class="video-chat__ai-notice">
+      <view class="video-chat__ai-badge">人工智能生成</view>
+      <view class="video-chat__ai-text">本页文案由人工智能辅助生成，请结合实际业务核验后使用</view>
+    </view>
+    <view wx:if="{{instructionSetDesc || instructionSetFeatures.length}}" class="video-chat__agent-context">
+      <view class="video-chat__agent-context-head">
+        <t-icon name="logo-codesandbox" size="28rpx" color="#00a884" />
+        <text>能力要点</text>
+      </view>
+      <view wx:if="{{instructionSetFeatures.length}}" class="video-chat__agent-tags">
+        <text wx:for="{{instructionSetFeatures}}" wx:key="*this" class="video-chat__agent-tag">{{item}}</text>
+      </view>
+      <view wx:if="{{instructionSetDesc}}" class="video-chat__agent-desc">{{instructionSetDesc}}</view>
+    </view>
+  </view>
+
+  <view class="video-chat__panel">
+    <scroll-view
+      scroll-y
+      enhanced="{{true}}"
+      bounces="{{false}}"
+      show-scrollbar="{{false}}"
+      scroll-with-animation="{{scrollWithAnimation}}"
+      class="video-chat__chat"
+      scroll-top="{{scrollTop}}"
+      scroll-into-view="{{scrollIntoView}}"
+    >
+      <view id="chat-content" class="video-chat__chat-content">
+        <view
+          wx:for="{{chatMessages}}"
+          wx:key="index"
+          id="msg-{{index}}"
+          class="video-chat__message video-chat__message--{{item.role === 'user' ? 'user' : 'assistant'}}"
+        >
+          <view
+            class="video-chat__avatar {{item.role === 'user' ? 'video-chat__avatar--user' : 'video-chat__avatar--ai'}} {{item.role !== 'user' && (item.avatarUrl || agentIconUrl) ? 'video-chat__avatar--image' : ''}}"
+          >
+            <image
+              wx:if="{{item.role !== 'user' && (item.avatarUrl || agentIconUrl)}}"
+              class="video-chat__avatar-image"
+              src="{{item.avatarUrl || agentIconUrl}}"
+              mode="aspectFill"
+            />
+            <block wx:else>{{item.role === 'user' ? '我' : 'AI'}}</block>
+          </view>
+          <view class="video-chat__message-main">
+            <view wx:if="{{item.role === 'assistant'}}" class="video-chat__message-label">AI生成内容</view>
+            <view
+              class="video-chat__bubble {{item.role === 'user' ? 'video-chat__bubble--user' : 'video-chat__bubble--assistant'}}"
+              data-index="{{index}}"
+              catchlongpress="copyChatMessage"
+            >
+              <view wx:if="{{item.status === 'thinking'}}" class="video-chat__thinking">
+                <view class="video-chat__typing">
+                  <view class="video-chat__typing-dot" />
+                  <view class="video-chat__typing-dot" />
+                  <view class="video-chat__typing-dot" />
+                </view>
+                <view class="video-chat__thinking-body">
+                  <view class="video-chat__thinking-text">{{item.thinkingText || '思考中'}}</view>
+                  <view wx:if="{{item.reasoningText}}" class="video-chat__reasoning-text">{{item.reasoningText}}</view>
+                </view>
+              </view>
+              <view wx:else class="video-chat__message-text">
+                <text selectable="{{true}}" user-select="{{true}}">{{item.text}}</text>
+                <text wx:if="{{item.status === 'streaming'}}" class="video-chat__stream-cursor"></text>
+              </view>
+            </view>
+            <view wx:if="{{item.role === 'assistant' && item.canMake}}" class="video-chat__make-actions">
+              <view
+                data-index="{{index}}"
+                data-production-type="mix"
+                class="video-chat__make-action"
+                bind:tap="goMakeVideo"
+              >
+                混剪制作
+              </view>
+              <view
+                data-index="{{index}}"
+                data-production-type="oral"
+                class="video-chat__make-action video-chat__make-action--oral"
+                bind:tap="goMakeVideo"
+              >
+                数字人口播
+              </view>
+            </view>
+            <view wx:if="{{item.role === 'user'}}" class="video-chat__user-actions">
+              <view data-index="{{index}}" class="video-chat__user-action" catchtap="editUserMessage"> 编辑重发 </view>
+            </view>
+          </view>
+        </view>
+        <view id="chat-bottom" class="video-chat__bottom-anchor"></view>
+      </view>
+    </scroll-view>
+    <view wx:if="{{isPromptRecording && recognizedPromptText}}" class="video-chat__recognizing-text">
+      {{recognizedPromptText}}
+    </view>
+  </view>
+</view>
+
+<view class="video-chat-submit">
+  <view wx:if="{{inputMode === 'voice'}}" class="video-chat-submit__bar">
+    <view
+      class="video-chat-submit__voice {{isPromptRecording ? 'video-chat-submit__voice--active' : ''}} {{isVoicePressing || isPromptStarting ? 'video-chat-submit__voice--pressing' : ''}} {{isGeneratingScript ? 'video-chat-submit__voice--disabled' : ''}}"
+      hover-class="none"
+      catchtouchstart="onVoicePressStart"
+      catchtouchend="onVoicePressEnd"
+      catchtouchcancel="onVoicePressEnd"
+      catchtouchmove="onVoiceTouchMove"
+    >
+      <view class="video-chat-submit__voice-icon">
+        <t-icon name="microphone" size="42rpx" color="{{isPromptRecording ? '#ffffff' : '#00a884'}}" />
+      </view>
+      <view class="video-chat-submit__voice-copy">
+        <view class="video-chat-submit__voice-title">
+          {{isGeneratingScript ? '正在生成' : (isPromptRecording ? '松开发送 ' + promptRecordingText : (isPromptStarting
+          ? '准备识别' : '按住说话'))}}
+        </view>
+        <view class="video-chat-submit__voice-subtitle">
+          {{isGeneratingScript ? '稍等片刻' : (isPromptRecording ? (recognizedPromptText || '正在听你说') :
+          (isPromptStarting ? '麦克风启动中' : '说出文案需求'))}}
+        </view>
+      </view>
+      <view wx:if="{{isPromptRecording}}" class="video-chat-submit__voice-wave">
+        <view class="video-chat-submit__voice-wave-bar" />
+        <view class="video-chat-submit__voice-wave-bar" />
+        <view class="video-chat-submit__voice-wave-bar" />
+      </view>
+    </view>
+    <view class="video-chat-submit__mode" bind:tap="switchToTextInput">
+      <t-icon name="keyboard" size="44rpx" color="#06141d" />
+    </view>
+  </view>
+  <view wx:else class="video-chat-submit__bar video-chat-submit__bar--text">
+    <textarea
+      class="video-chat-submit__input"
+      auto-height="{{true}}"
+      maxlength="1200"
+      show-confirm-bar="{{false}}"
+      cursor-spacing="24"
+      focus="{{textInputFocus}}"
+      placeholder="输入你想生成的文案需求"
+      value="{{textInput}}"
+      bindinput="onTextInput"
+    />
+    <view
+      class="video-chat-submit__send {{textInput ? 'video-chat-submit__send--active' : ''}}"
+      bind:tap="sendTextPrompt"
+    >
+      发送
+    </view>
+    <view class="video-chat-submit__mode" bind:tap="switchToVoiceInput">
+      <t-icon name="microphone" size="44rpx" color="#06141d" />
+    </view>
+  </view>
+</view>

@@ -1,5 +1,8 @@
-<t-tab-bar value="{{ value }}" theme="tag" split="{{ false }}" bind:change="handleChange">
-  <t-tab-bar-item icon="home" value="home">首页</t-tab-bar-item>
-  <t-tab-bar-item icon="chat" value="message" badge-props="{{ { count: unreadNum } }}">消息</t-tab-bar-item>
-  <t-tab-bar-item icon="user" value="my">我的</t-tab-bar-item>
-</t-tab-bar>
+<view class="custom-tab-bar">
+  <t-tab-bar value="{{ value }}" split="{{ false }}" bind:change="handleChange">
+    <t-tab-bar-item icon="home" value="home">首页</t-tab-bar-item>
+    <t-tab-bar-item icon="search" value="hotTracking">热点跟踪</t-tab-bar-item>
+    <t-tab-bar-item icon="app" value="message">创作</t-tab-bar-item>
+    <t-tab-bar-item icon="user" value="my">我的</t-tab-bar-item>
+  </t-tab-bar>
+</view>

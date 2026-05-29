@@ -1,25 +1,59 @@
-<wxs src="./index.wxs" module="utils" />
+<view class="agent-page" style="padding-top: {{ statusHeight }}px">
+  <view class="agent-page__title">{{scriptFlowTopic ? '选择创作助手' : '创作助手'}}</view>
+  <view class="agent-page__notice">
+    <text class="agent-page__notice-badge">人工智能生成</text>
+    <text class="agent-page__notice-text">文案内容由人工智能辅助生成，请核验后使用</text>
+  </view>
+  <view wx:if="{{scriptFlowTopic}}" class="agent-page__flow">
+    <view class="agent-page__flow-label">当前热点</view>
+    <view class="agent-page__flow-topic">{{scriptFlowTopic}}</view>
+    <view wx:if="{{scriptFlowSummary}}" class="agent-page__flow-summary">{{scriptFlowSummary}}</view>
+  </view>
 
-<nav nav-type="title" title-text="全部消息"></nav>
-<scroll-view
-  class="message-list"
-  scroll-y
-  refresher-enabled
-  refresher-triggered="{{ loading }}"
-  bindrefresherrefresh="getMessageList"
->
-  <t-cell
-    wx:for="{{ messageList }}"
-    wx:key="index"
-    t-class-image="avatar"
-    t-class-description="content {{ utils.isRead(item.messages) ? '' : 'unread' }}"
-    image="{{ item.avatar }}"
-    title="{{ item.name }}"
-    description="{{ item.messages[item.messages.length - 1].content }}"
-    hover
-    bind:tap="toChat"
-    data-user-id="{{ item.userId }}"
+  <scroll-view
+    class="agent-list"
+    scroll-y
+    refresher-enabled
+    refresher-triggered="{{ loading }}"
+    bindrefresherrefresh="getAgentList"
   >
-    <t-badge slot="right-icon" count="{{ utils.computeUnreadNum(item.messages) }}" class="wrapper" />
-  </t-cell>
-</scroll-view>
+    <view wx:if="{{ !loading && !agentList.length }}" class="agent-list__empty">
+      {{ errorText || '暂无创作助手' }}
+    </view>
+
+    <view wx:else class="agent-list__content">
+      <view
+        wx:for="{{ agentList }}"
+        wx:key="userId"
+        class="agent-list__cell {{ item.toneClass }} {{ activeAgentId === item.userId ? 'agent-list__cell--active' : '' }}"
+        style="animation-delay: {{ item.entranceDelay }}"
+        hover-class="agent-list__cell--hover"
+        bind:tap="toChat"
+        data-user-id="{{ item.userId }}"
+      >
+        <view class="agent-list__cell-glow"></view>
+        <view class="agent-list__cell-icon {{ item.iconUrl ? 'agent-list__cell-icon--image' : '' }}">
+          <image
+            wx:if="{{ item.iconUrl }}"
+            class="agent-list__cell-icon-image"
+            src="{{ item.iconUrl }}"
+            mode="aspectFill"
+          />
+          <t-icon
+            wx:else
+            name="logo-codesandbox"
+            size="40rpx"
+            color="{{ activeAgentId === item.userId ? '#ffffff' : item.iconColor }}"
+          />
+        </view>
+        <view class="agent-list__cell-name">{{ item.name }}</view>
+        <view class="agent-list__cell-tags">
+          <text wx:for="{{ item.tags }}" wx:for-item="tag" wx:key="*this" class="agent-list__cell-tag">{{ tag }}</text>
+        </view>
+        <view wx:if="{{ activeAgentId === item.userId }}" class="agent-list__cell-active">
+          <t-icon name="check" size="22rpx" color="#00a884" />
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+</view>

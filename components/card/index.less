@@ -5,23 +5,42 @@
   flex-direction: column;
   width: 340rpx;
   height: 488rpx;
-  border-radius: 9px;
+  border: 1rpx solid @border-color;
+  border-radius: 24rpx;
   background: @bg-color-white;
+  box-shadow: @soft-shadow;
+  overflow: hidden;
 
-  &__image {
+  &__media {
     width: 340rpx;
     height: 340rpx;
+    background: #000;
   }
 
   &__info {
-    padding: 32rpx;
+    flex: 1;
+    padding: 24rpx;
+    color: @gy1;
     font-weight: 400;
     font-size: @font-size-small;
+    overflow: hidden;
+  }
+
+  &__desc {
+    display: -webkit-box;
+    min-height: 80rpx;
+    line-height: 40rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   &__tag-group {
     display: flex;
+    flex-wrap: nowrap;
     gap: 16rpx;
     margin-top: 16rpx;
+    overflow: hidden;
   }
 }

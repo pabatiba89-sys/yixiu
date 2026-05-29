@@ -1,0 +1,110 @@
+<t-navbar title="图生数字人" left-arrow />
+
+<view class="image-human">
+  <view class="image-human__header">
+    <view class="image-human__title">图生数字人</view>
+    <view class="image-human__desc">上传一张本人图片和授权视频，提交后等待训练结果回填到我的数字人</view>
+  </view>
+
+  <view class="image-human__notice">
+    <text class="image-human__notice-badge">AI生成</text>
+    <text>本功能会基于本人授权素材生成数字人形象，请确认图片与授权视频为同一人</text>
+  </view>
+
+  <view class="image-human__panel">
+    <view class="image-human__label">数字人名称</view>
+    <t-input borderless clearable placeholder="选填，例如：我的图生数字人" value="{{name}}" bindchange="onNameChange" />
+  </view>
+
+  <view class="image-human__panel">
+    <view class="image-human__step">
+      <view class="image-human__step-index">1</view>
+      <view>
+        <view class="image-human__label image-human__label--step">训练图片</view>
+        <view class="image-human__step-desc">支持 jpg / png / webp，单边 300-2000px，图片不超过 5MB</view>
+      </view>
+    </view>
+
+    <view wx:if="{{trainingImage}}" class="image-human__image-wrap">
+      <image class="image-human__image" src="{{trainingImage.path}}" mode="aspectFill" />
+      <view class="image-human__media-meta">
+        <text>{{trainingImage.width}}x{{trainingImage.height}} · {{trainingImage.sizeText}}</text>
+        <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeImage">删除</t-button>
+      </view>
+    </view>
+    <view wx:else class="image-human__empty-media">
+      <view class="image-human__empty-media-content">
+        <t-icon name="image" size="72rpx" color="#12d6ad" />
+        <view class="image-human__empty-media-text">添加训练图片</view>
+      </view>
+    </view>
+
+    <view class="image-human__actions">
+      <t-button data-source="camera" icon="camera" size="medium" theme="primary" bind:tap="chooseImage">拍照</t-button>
+      <t-button data-source="album" icon="upload" size="medium" theme="light" bind:tap="chooseImage">上传</t-button>
+    </view>
+  </view>
+
+  <view class="image-human__panel">
+    <view class="image-human__step">
+      <view class="image-human__step-index">2</view>
+      <view>
+        <view class="image-human__label image-human__label--step">授权视频</view>
+        <view class="image-human__step-desc">授权视频需与训练图片为同一人，时长不超过 2 分钟</view>
+      </view>
+    </view>
+
+    <view class="image-human__script">
+      <view wx:for="{{authorizationLines}}" wx:key="*this">{{item}}</view>
+    </view>
+
+    <view wx:if="{{authVideo}}" class="image-human__video-wrap">
+      <video
+        class="image-human__video"
+        src="{{authVideo.path}}"
+        controls="{{true}}"
+        object-fit="cover"
+        show-center-play-btn="{{true}}"
+      />
+      <view class="image-human__media-meta image-human__media-meta--dark">
+        <text>{{authVideo.durationText}} · {{authVideo.sizeText}}</text>
+        <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeAuthVideo">删除</t-button>
+      </view>
+    </view>
+    <view wx:else class="image-human__empty-media">
+      <view class="image-human__empty-media-content">
+        <t-icon name="video" size="72rpx" color="#12d6ad" />
+        <view class="image-human__empty-media-text">添加授权视频</view>
+      </view>
+    </view>
+
+    <view class="image-human__actions">
+      <t-button data-source="camera" icon="camera" size="medium" theme="primary" bind:tap="chooseAuthVideo">录制</t-button>
+      <t-button data-source="album" icon="upload" size="medium" theme="light" bind:tap="chooseAuthVideo">上传</t-button>
+    </view>
+  </view>
+
+  <view wx:if="{{trainingResult}}" class="image-human__panel">
+    <view class="image-human__label">训练任务</view>
+    <view class="image-human__result">
+      <view>任务ID：{{trainingResult.taskId || '已提交'}}</view>
+      <view>训练完成后会出现在我的数字人管理</view>
+    </view>
+    <view class="image-human__single-action">
+      <t-button block theme="light" bind:tap="goToHumanList">查看我的数字人</t-button>
+    </view>
+  </view>
+</view>
+
+<view class="image-human-submit">
+  <t-button
+    block
+    disabled="{{!canSubmit || isSubmitting}}"
+    loading="{{isSubmitting}}"
+    size="large"
+    theme="primary"
+    bind:tap="submitTraining"
+  >
+    {{isSubmitting ? '提交中' : '提交图生数字人'}}
+  </t-button>
+</view>
