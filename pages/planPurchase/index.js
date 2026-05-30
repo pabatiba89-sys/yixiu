@@ -155,10 +155,6 @@ const normalizeSignDataObject = (data = {}) => {
     return result;
   }, {});
 
-  if (!signData.platform) {
-    setIfExists(signData, 'platform', getRuntimePaymentPlatform());
-  }
-
   return signData;
 };
 
