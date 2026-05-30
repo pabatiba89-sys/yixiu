@@ -199,7 +199,7 @@ const normalizeSignData = (data = {}) => {
   const rawSignData = getFirstValue(data, ['signData', 'sign_data', 'signDataJson', 'sign_data_json']);
 
   if (typeof rawSignData === 'string') return rawSignData;
-  if (rawSignData && typeof rawSignData === 'object') return JSON.stringify(normalizeSignDataObject(rawSignData));
+  if (rawSignData && typeof rawSignData === 'object') return JSON.stringify(rawSignData);
 
   const signData = normalizeSignDataObject(data);
 
