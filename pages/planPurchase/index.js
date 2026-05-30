@@ -4,8 +4,16 @@ import { requireLogin } from '~/utils/auth';
 const PLAN_LIST_URL = '/api/plan/list';
 const PLAN_PURCHASE_URL = '/api/plan/purchase_virtual';
 const USER_PLAN_URL = '/api/plan/user-plan';
+const LOGIN_URL = '/api/user/login';
+const REFRESH_WECHAT_SESSION_URL = '/api/user/refresh_wx_session';
 const MIN_VIRTUAL_PAYMENT_SDK_VERSION = '2.19.2';
 const DEFAULT_VIRTUAL_PAYMENT_PLATFORM = 'android';
+const DEFAULT_VIRTUAL_PAYMENT_ENV = '0';
+const VIRTUAL_PAYMENT_ENV_BY_MINIPROGRAM_ENV = {
+  release: '0',
+  trial: '1',
+  develop: '1',
+};
 const VIRTUAL_PAYMENT_CANDIDATE_KEYS = [
   'virtual_payment',
   'virtualPayment',
@@ -31,6 +39,7 @@ const SIGN_DATA_KEYS = [
   ['outTradeNo', 'outTradeNo', 'out_trade_no', 'orderNo', 'order_no'],
   ['attach', 'attach'],
 ];
+let canUseRefreshWechatSessionUrl = true;
 
 const getText = (value) => {
   if (value === null || value === undefined) return '';
@@ -42,6 +51,36 @@ const getPayload = (response = {}) => {
   const payload = response.data || response;
 
   return payload.data || payload;
+};
+
+const isPlainObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+
+const getLoginToken = (data = {}) =>
+  getText(data.token || data.access_token || data.accessToken || data.authorization || data.Authorization);
+
+const getLoginUser = (data = {}) => data.user || data.user_info || data.userInfo || data.profile || null;
+
+const saveLoginSession = (response = {}) => {
+  const payload = getPayload(response);
+  const token = getLoginToken(payload);
+  const user = getLoginUser(payload);
+
+  if (token) {
+    wx.setStorageSync('access_token', token);
+  }
+
+  if (isPlainObject(user)) {
+    const userInfo = wx.getStorageSync('user_info') || {};
+
+    wx.setStorageSync('user_info', {
+      ...userInfo,
+      ...user,
+      user: {
+        ...(isPlainObject(userInfo.user) ? userInfo.user : {}),
+        ...user,
+      },
+    });
+  }
 };
 
 const getApiList = (response = {}) => {
@@ -119,6 +158,14 @@ const normalizePaymentPlatform = (value = '') => {
   if (/ios|iphone|ipad/.test(text)) return 'ios';
 
   return '';
+};
+
+const normalizeVirtualPaymentEnv = (value = '') => {
+  const text = getText(value).toLowerCase();
+
+  if (text === '0' || text === '1') return text;
+
+  return VIRTUAL_PAYMENT_ENV_BY_MINIPROGRAM_ENV[text] || DEFAULT_VIRTUAL_PAYMENT_ENV;
 };
 
 const getRuntimePaymentPlatform = () => {
@@ -200,7 +247,7 @@ const normalizeSignData = (data = {}) => {
 const normalizeVirtualPaymentParams = (data = {}) => {
   const signData = normalizeSignData(data);
   const mode = getText(getFirstValue(data, ['mode', 'paymentMode', 'payment_mode', 'payMode', 'pay_mode']));
-  const paySig = getText(getFirstValue(data, ['paySig', 'pay_sig', 'paysig']));
+  const paySig = getText(getFirstValue(data, ['paySig', 'paySign', 'pay_sig', 'pay_sign', 'paysig', 'paysign']));
   const signature = getText(getFirstValue(data, ['signature', 'userSignature', 'user_signature']));
 
   if (!signData || !mode || !paySig || !signature) return null;
@@ -209,6 +256,7 @@ const normalizeVirtualPaymentParams = (data = {}) => {
     signData,
     mode,
     paySig,
+    paySign: paySig,
     signature,
   };
 };
@@ -269,9 +317,9 @@ const getMiniProgramEnvVersion = () => {
   try {
     const accountInfo = wx.getAccountInfoSync ? wx.getAccountInfoSync() : {};
 
-    return getText(accountInfo.miniProgram && accountInfo.miniProgram.envVersion);
+    return normalizeVirtualPaymentEnv(accountInfo.miniProgram && accountInfo.miniProgram.envVersion);
   } catch (err) {
-    return '';
+    return DEFAULT_VIRTUAL_PAYMENT_ENV;
   }
 };
 
@@ -308,6 +356,15 @@ const isFreePlan = (plan = {}) => {
 };
 
 const isPaymentCancel = (err = {}) => Number(err.errCode) === -2 || /cancel|取消/.test(getText(err.errMsg || err.message));
+
+const isPaymentSignatureError = (err = {}) => {
+  const payload = getPayload(err || {});
+  const message = getText(
+    payload.message || payload.msg || payload.error || (err && err.message) || (err && err.errMsg),
+  ).toLowerCase();
+
+  return /签名|signature|session[_\s-]?key|paysig|paysign|pay[_\s-]?sig/.test(message);
+};
 
 const isInvalidPlatformError = (err = {}) => {
   const payload = getPayload(err || {});
@@ -400,6 +457,58 @@ const getErrorMessage = (err, fallback) => {
   return getText(payload.message || payload.msg || (err && err.message) || (err && err.errMsg)) || fallback;
 };
 
+const isNotFoundError = (err = {}) => {
+  const payload = getPayload(err || {});
+  const statusCode = Number(err.statusCode || err.status_code) || 0;
+  const code = Number(payload && payload.code) || 0;
+
+  return statusCode === 404 || code === 404;
+};
+
+const wxLogin = () =>
+  new Promise((resolve, reject) => {
+    wx.login({
+      success: ({ code }) => {
+        if (code) {
+          resolve(code);
+        } else {
+          reject(new Error('微信登录凭证获取失败'));
+        }
+      },
+      fail: () => {
+        reject(new Error('微信登录凭证获取失败'));
+      },
+    });
+  });
+
+const refreshWechatSession = async () => {
+  const code = await wxLogin();
+
+  if (canUseRefreshWechatSessionUrl) {
+    try {
+      const response = await request(REFRESH_WECHAT_SESSION_URL, 'POST', {
+        code,
+      });
+
+      saveLoginSession(response);
+      return response;
+    } catch (err) {
+      if (!isNotFoundError(err)) {
+        throw err;
+      }
+
+      canUseRefreshWechatSessionUrl = false;
+    }
+  }
+
+  const loginResponse = await request(LOGIN_URL, 'POST', {
+    code,
+  });
+
+  saveLoginSession(loginResponse);
+  return loginResponse;
+};
+
 Page({
   data: {
     list: [],
@@ -449,26 +558,22 @@ Page({
     if (!plan || plan.isPurchasing) return;
 
     let paymentParams = null;
+    let response = null;
 
     this.setPlanPurchasing(index, true);
     try {
-      const envVersion = getMiniProgramEnvVersion();
-      const paymentPlatform = getRuntimePaymentPlatform();
-      const response = await request(PLAN_PURCHASE_URL, 'POST', {
-        plan_id: plan.id,
-        planId: plan.id,
-        env_version: envVersion,
-        envVersion,
-        platform: paymentPlatform,
-        device_platform: paymentPlatform,
-        devicePlatform: paymentPlatform,
-      });
-      paymentParams = getVirtualPaymentParams(response);
+      try {
+        response = await this.purchasePlanOnce(plan, (params) => {
+          paymentParams = params;
+        });
+      } catch (err) {
+        if (!isPaymentSignatureError(err)) {
+          throw err;
+        }
 
-      if (paymentParams) {
-        await requestVirtualPayment(paymentParams);
-      } else if (!isFreePlan(plan)) {
-        throw new Error('购买接口未返回小程序虚拟支付参数');
+        response = await this.purchasePlanOnce(plan, (params) => {
+          paymentParams = params;
+        });
       }
 
       await this.syncUserPlan(response);
@@ -504,6 +609,38 @@ Page({
     } finally {
       this.setPlanPurchasing(index, false);
     }
+  },
+
+  async purchasePlanOnce(plan, onPaymentParams) {
+    await refreshWechatSession();
+
+    const response = await this.createPurchaseOrder(plan);
+    const paymentParams = getVirtualPaymentParams(response);
+
+    if (onPaymentParams) onPaymentParams(paymentParams);
+
+    if (paymentParams) {
+      await requestVirtualPayment(paymentParams);
+    } else if (!isFreePlan(plan)) {
+      throw new Error('购买接口未返回小程序虚拟支付参数');
+    }
+
+    return response;
+  },
+
+  createPurchaseOrder(plan) {
+    const envVersion = getMiniProgramEnvVersion();
+    const paymentPlatform = getRuntimePaymentPlatform();
+
+    return request(PLAN_PURCHASE_URL, 'POST', {
+      plan_id: plan.id,
+      planId: plan.id,
+      env_version: envVersion,
+      envVersion,
+      platform: paymentPlatform,
+      device_platform: paymentPlatform,
+      devicePlatform: paymentPlatform,
+    });
   },
 
   async syncUserPlan(response = {}) {
