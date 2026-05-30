@@ -28,8 +28,6 @@ const SIGN_DATA_KEYS = [
   ['currencyType', 'currencyType', 'currency_type'],
   ['productId', 'productId', 'product_id'],
   ['goodsPrice', 'goodsPrice', 'goods_price', 'price', 'amount'],
-  ['activitySellingPrice', 'activitySellingPrice', 'activity_selling_price'],
-  ['platform', 'platform', 'devicePlatform', 'device_platform', 'os', 'osName', 'os_name'],
   ['outTradeNo', 'outTradeNo', 'out_trade_no', 'orderNo', 'order_no'],
   ['attach', 'attach'],
 ];
@@ -158,14 +156,7 @@ const getRuntimePaymentPlatformText = () => {
 const setIfExists = (target, key, value) => {
   if (value === undefined || value === null || !getText(value)) return;
 
-  if (key === 'platform') {
-    const platform = normalizePaymentPlatform(value);
-
-    if (platform) target[key] = platform;
-    return;
-  }
-
-  if (['buyQuantity', 'env', 'goodsPrice', 'activitySellingPrice'].indexOf(key) > -1) {
+  if (['buyQuantity', 'env', 'goodsPrice'].indexOf(key) > -1) {
     target[key] = Number(value);
     return;
   }
