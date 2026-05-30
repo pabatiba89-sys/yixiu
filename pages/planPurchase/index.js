@@ -5,6 +5,7 @@ const PLAN_LIST_URL = '/api/plan/list';
 const PLAN_PURCHASE_URL = '/api/plan/purchase_virtual';
 const USER_PLAN_URL = '/api/plan/user-plan';
 const MIN_VIRTUAL_PAYMENT_SDK_VERSION = '2.19.2';
+const DEFAULT_VIRTUAL_PAYMENT_PLATFORM = 'android';
 const VIRTUAL_PAYMENT_CANDIDATE_KEYS = [
   'virtual_payment',
   'virtualPayment',
@@ -136,7 +137,7 @@ const getRuntimePaymentPlatform = () => {
     systemInfo.brand,
   ]
     .map(normalizePaymentPlatform)
-    .find(Boolean) || '';
+    .find(Boolean) || DEFAULT_VIRTUAL_PAYMENT_PLATFORM;
 };
 
 const getRuntimePaymentPlatformText = () => {
