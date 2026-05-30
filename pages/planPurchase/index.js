@@ -105,6 +105,14 @@ const getSystemInfo = () => {
   }
 };
 
+const getDeviceInfo = () => {
+  try {
+    return wx.getDeviceInfo ? wx.getDeviceInfo() : {};
+  } catch (err) {
+    return {};
+  }
+};
+
 const normalizePaymentPlatform = (value = '') => {
   const text = getText(value).toLowerCase();
 
@@ -116,18 +124,34 @@ const normalizePaymentPlatform = (value = '') => {
 
 const getRuntimePaymentPlatform = () => {
   const systemInfo = getSystemInfo();
+  const deviceInfo = getDeviceInfo();
 
-  return (
-    normalizePaymentPlatform(systemInfo.platform) ||
-    normalizePaymentPlatform(systemInfo.system) ||
-    normalizePaymentPlatform(systemInfo.model)
-  );
+  return [
+    deviceInfo.platform,
+    deviceInfo.system,
+    deviceInfo.model,
+    systemInfo.platform,
+    systemInfo.system,
+    systemInfo.model,
+    systemInfo.brand,
+  ]
+    .map(normalizePaymentPlatform)
+    .find(Boolean) || '';
 };
 
 const getRuntimePaymentPlatformText = () => {
   const systemInfo = getSystemInfo();
+  const deviceInfo = getDeviceInfo();
 
-  return getText(systemInfo.platform || systemInfo.system || systemInfo.model);
+  return getText(
+    deviceInfo.platform ||
+      deviceInfo.system ||
+      deviceInfo.model ||
+      systemInfo.platform ||
+      systemInfo.system ||
+      systemInfo.model ||
+      systemInfo.brand,
+  );
 };
 
 const setIfExists = (target, key, value) => {
@@ -443,13 +467,9 @@ Page({
         planId: plan.id,
         env_version: envVersion,
         envVersion,
-        ...(paymentPlatform
-          ? {
-              platform: paymentPlatform,
-              device_platform: paymentPlatform,
-              devicePlatform: paymentPlatform,
-            }
-          : {}),
+        platform: paymentPlatform,
+        device_platform: paymentPlatform,
+        devicePlatform: paymentPlatform,
       });
       paymentParams = getVirtualPaymentParams(response);
 
