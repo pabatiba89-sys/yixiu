@@ -27,11 +27,7 @@ const CATEGORY_CONFIG = {
     icon: '🎬',
     aliases: ['entertainment', '娱乐', '糖果梦娱乐'],
   },
-  game: {
-    label: '游戏',
-    icon: '🎮',
-    aliases: ['game', '游戏', '糖果梦游戏'],
-  },
+
   livelihood: {
     label: '民生',
     icon: '🏡',
@@ -41,6 +37,21 @@ const CATEGORY_CONFIG = {
     label: 'AI',
     icon: '🤖',
     aliases: ['ai', 'AI', '糖果梦AI'],
+  },
+  alltalk: {
+    label: '争议',
+    icon: '🎬',
+    aliases: ['alltalk', '争议', '争议榜'],
+  },
+  education: {
+    label: '教育',
+    icon: '🎬',
+    aliases: ['education', '教育', 'jiaoyu'],
+  },
+  game: {
+    label: '游戏',
+    icon: '🎮',
+    aliases: ['game', '游戏', '糖果梦游戏'],
   },
 };
 

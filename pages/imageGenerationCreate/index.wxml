@@ -1,0 +1,152 @@
+<t-navbar title="制作图片" left-arrow />
+
+<view class="image-generation-create">
+  <view class="image-generation-create__header">
+    <view class="image-generation-create__title">制作图片</view>
+    <view class="image-generation-create__desc">上传本人照片，选择场景或输入指令生成新形象</view>
+  </view>
+
+  <view class="image-generation-create__notice">
+    <text class="image-generation-create__notice-badge">AI生成</text>
+    <text>请仅上传本人或已获得合法授权的照片，并在使用前核验生成内容</text>
+  </view>
+
+  <view class="image-generation-create__panel">
+    <view class="image-generation-create__panel-title">1. 上传本人照片</view>
+    <view class="image-generation-create__panel-desc">支持 jpg / png / webp，单边 300-2000px，图片不超过 5MB</view>
+
+    <view wx:if="{{sourceImage}}" class="image-generation-create__image-wrap">
+      <image class="image-generation-create__image" src="{{sourceImage.path}}" mode="aspectFill" />
+      <view class="image-generation-create__media-meta">
+        <text>{{sourceImage.width}}x{{sourceImage.height}} · {{sourceImage.sizeText}}</text>
+        <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeImage">删除</t-button>
+      </view>
+    </view>
+    <view wx:else class="image-generation-create__empty-media">
+      <t-icon name="image" size="72rpx" color="#12d6ad" />
+      <view class="image-generation-create__empty-text">添加本人照片</view>
+    </view>
+
+    <view class="image-generation-create__actions">
+      <t-button data-source="camera" icon="camera" size="medium" theme="primary" bind:tap="chooseImage">拍照</t-button>
+      <t-button data-source="album" icon="upload" size="medium" theme="light" bind:tap="chooseImage">上传</t-button>
+    </view>
+  </view>
+
+  <view class="image-generation-create__panel">
+    <view class="image-generation-create__panel-title">2. 设置生成场景</view>
+    <view class="image-generation-create__panel-desc">选择平台模板，或者上传自己的场景图片</view>
+
+    <view class="image-generation-create__tabs">
+      <t-tabs value="{{sceneMode}}" theme="card" bind:change="onSceneModeChange">
+        <t-tab-panel label="场景模板" value="template" />
+        <t-tab-panel label="上传场景图" value="upload" />
+      </t-tabs>
+    </view>
+
+    <block wx:if="{{sceneMode === 'template'}}">
+      <view class="image-generation-create__mode-desc">选择一个平台场景模板，自定义指令可选填</view>
+      <view class="image-generation-create__field-label">场景模板</view>
+      <view class="image-generation-create__scene-grid">
+        <view
+          wx:for="{{imageGenerationScenes}}"
+          wx:key="id"
+          class="image-generation-create__scene {{selectedSceneId === item.id ? 'image-generation-create__scene--active' : ''}}"
+          hover-class="image-generation-create__scene--pressed"
+          hover-stay-time="80"
+          data-id="{{item.id}}"
+          bind:tap="selectScene"
+        >
+          <view class="image-generation-create__scene-name">{{item.name}}</view>
+          <view class="image-generation-create__scene-desc">{{item.desc}}</view>
+        </view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="image-generation-create__mode-desc">上传一张场景参考图，并填写人物融入场景的生成指令</view>
+      <view class="image-generation-create__field-label">场景图片</view>
+
+      <view wx:if="{{sceneImage}}" class="image-generation-create__scene-image-wrap">
+        <image class="image-generation-create__scene-image" src="{{sceneImage.path}}" mode="aspectFill" />
+        <view class="image-generation-create__media-meta">
+          <text>{{sceneImage.width}}x{{sceneImage.height}} · {{sceneImage.sizeText}}</text>
+          <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeSceneImage">
+            删除
+          </t-button>
+        </view>
+      </view>
+      <view wx:else class="image-generation-create__scene-upload" bind:tap="chooseSceneImage">
+        <t-icon name="upload" size="64rpx" color="#12d6ad" />
+        <view class="image-generation-create__scene-upload-title">上传场景图片</view>
+        <view class="image-generation-create__scene-upload-desc">选择希望人物出现的环境或背景</view>
+      </view>
+
+      <view wx:if="{{sceneImage}}" class="image-generation-create__single-action">
+        <t-button block theme="light" bind:tap="chooseSceneImage">更换场景图片</t-button>
+      </view>
+    </block>
+
+    <view class="image-generation-create__field-label">镜头语言（可选）</view>
+    <view class="image-generation-create__field-tip">选择专业构图与布光风格，再次点击已选项可取消</view>
+    <view class="image-generation-create__shot-grid">
+      <view
+        wx:for="{{imageGenerationCameraLanguages}}"
+        wx:key="id"
+        class="image-generation-create__shot {{selectedCameraLanguageId === item.id ? 'image-generation-create__shot--active' : ''}}"
+        hover-class="image-generation-create__shot--pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bind:tap="selectCameraLanguage"
+      >
+        <view class="image-generation-create__shot-name">{{item.name}}</view>
+        <view class="image-generation-create__shot-desc">{{item.desc}}</view>
+      </view>
+    </view>
+
+    <block wx:if="{{sceneMode === 'template'}}">
+      <view class="image-generation-create__field-label">自定义指令（可选）</view>
+      <view class="image-generation-create__prompt">
+        <t-textarea
+          disableDefaultPadding="{{true}}"
+          indicator
+          maxlength="500"
+          placeholder="例如：穿浅色西装，双手自然放置，自然光"
+          value="{{templatePrompt}}"
+          bind:change="onTemplatePromptChange"
+        />
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="image-generation-create__field-label">
+        自定义指令
+        <text class="image-generation-create__required">必填</text>
+      </view>
+      <view class="image-generation-create__prompt">
+        <t-textarea
+          disableDefaultPadding="{{true}}"
+          indicator
+          maxlength="500"
+          placeholder="请描述如何将人物融入上传的场景图片"
+          value="{{scenePrompt}}"
+          bind:change="onScenePromptChange"
+        />
+      </view>
+      <view class="image-generation-create__prompt-tip">已填入参考指令，可直接修改后使用</view>
+    </block>
+  </view>
+</view>
+
+<view class="image-generation-create-submit">
+  <t-button
+    block
+    disabled="{{!canGenerate || isGenerating}}"
+    loading="{{isGenerating}}"
+    size="large"
+    theme="primary"
+    bind:tap="generateImage"
+  >
+    {{isGenerating ? '正在生成图片' : '开始生成'}}
+  </t-button>
+</view>

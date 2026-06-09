@@ -13,9 +13,15 @@ const getText = (value) => {
 };
 
 const getPayload = (response = {}) => {
-  const payload = response.data || response;
+  let payload = response.data || response;
+  let depth = 0;
 
-  return payload.data || payload;
+  while (payload && !Array.isArray(payload) && payload.data && typeof payload.data === 'object' && depth < 5) {
+    payload = payload.data;
+    depth += 1;
+  }
+
+  return payload || {};
 };
 
 const isPlainObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -181,9 +187,24 @@ const buildPhoneBindPayload = (detail = {}) => ({
 });
 
 const getErrorMessage = (err, fallback) => {
-  const payload = getPayload(err || {});
+  const response = err || {};
+  const responseData = response.data || response;
+  const payload = getPayload(response);
+  const messages = [
+    payload.message,
+    payload.msg,
+    payload.error,
+    payload.detail,
+    responseData.message,
+    responseData.msg,
+    responseData.error,
+    responseData.detail,
+    response.message,
+    response.errMsg,
+  ];
+  const message = messages.map(getText).find((item) => item && !/^request:ok$/i.test(item));
 
-  return getText(payload.message || payload.msg || (err && err.message) || (err && err.errMsg)) || fallback;
+  return message || fallback;
 };
 
 const getPhoneBindResult = (response = {}) => {
@@ -267,12 +288,12 @@ Page({
         url: '/pages/aihumanList/index?type=human',
       },
       {
-        name: '图生数字人',
-        desc: '上传图片生成数字人',
+        name: '生成图片',
+        desc: 'AI 场景图片与数字人制作入口',
         icon: 'image',
         color: '#0f9faf',
-        type: 'imageDigitalHuman',
-        url: '/pages/imageDigitalHuman/index',
+        type: 'imageGeneration',
+        url: '/pages/imageGeneration/index',
       },
       {
         name: '我的声音管理',
@@ -478,7 +499,7 @@ Page({
     const res = await request(BIND_PHONE_URL, 'POST', buildPhoneBindPayload(detail));
     let result = getPhoneBindResult(res);
 
-    if (result.responseData.success === false || result.payload.success === false || result.boundFlag === false) {
+    if (result.responseData.success === false || result.payload.success === false) {
       throw new Error(getErrorMessage(res, '手机号绑定失败'));
     }
     if (!result.bound) {

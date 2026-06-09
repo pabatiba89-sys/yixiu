@@ -14,6 +14,7 @@ const AUTH_REQUIRED_PREFIXES = [
   '/api/qiniu',
   '/api/plan',
   '/api/aihuman',
+  '/api/image-generation',
   '/api/ai-voice',
   '/api/video',
   '/api/material',
@@ -57,11 +58,22 @@ const isAuthRequiredUrl = (url) => {
   return startsWithAny(path, AUTH_REQUIRED_PREFIXES);
 };
 const isSuccessCode = (code) => {
-  if (code === undefined || code === 0 || code === 200) return true;
+  if (code === undefined || code === null || code === '') return true;
+  if (code === 0 || code === 200) return true;
 
-  return `${code}`.toLowerCase() === 'succeed';
+  return ['0', '200', 'ok', 'success', 'succeed', 'successful'].indexOf(`${code}`.trim().toLowerCase()) > -1;
 };
 const getMessage = (data = {}) => `${data.message || data.msg || data.error || data.detail || data.errMsg || ''}`;
+const isQuotaResponse = (response = {}) => {
+  const payload = response.data || response;
+  const data = payload && payload.data && typeof payload.data === 'object' ? payload.data : {};
+  const message = `${getMessage(payload)} ${getMessage(data)}`.toLowerCase();
+
+  if (data.required_minimum !== undefined || data.requiredMinimum !== undefined) return true;
+  if (data.video_remaining !== undefined || data.videoRemaining !== undefined) return true;
+
+  return /权益|次数|额度|余额|remaining|quota/.test(message) && /不足|必须|至少|无法|insufficient/.test(message);
+};
 
 export const clearAuthStorage = () => {
   AUTH_STORAGE_KEYS.forEach((key) => wx.removeStorageSync(key));
@@ -89,11 +101,13 @@ export const isUnauthorizedResponse = (response = {}) => {
   const code = data && data.code !== undefined ? `${data.code}`.toLowerCase() : '';
   const message = getMessage(data).toLowerCase();
 
-  if (statusCode === 401 || statusCode === 403) return true;
-  if (['401', '403', '100401', '100403', '40101', '401001'].indexOf(code) > -1) return true;
+  if (isQuotaResponse(response)) return false;
+  if (statusCode === 401) return true;
+  if (['401', '100401', '40101', '401001'].indexOf(code) > -1) return true;
   if (['unauthorized', 'token_expired', 'invalid_token', 'login_expired'].indexOf(code) > -1) return true;
   if (/未登录|请登录|重新登录|登录过期|认证失败/.test(message)) return true;
   if (/token/.test(message) && /过期|失效|无效|invalid|expired/.test(message)) return true;
+  if (statusCode === 403 && /无权限|forbidden|认证|授权/.test(message)) return true;
 
   return false;
 };

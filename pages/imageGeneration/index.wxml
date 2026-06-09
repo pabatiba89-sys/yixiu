@@ -1,0 +1,64 @@
+<t-navbar title="生成图片" left-arrow />
+
+<view class="image-generation-list">
+  <view class="image-generation-list__header">
+    <view class="image-generation-list__header-copy">
+      <view class="image-generation-list__title">生成图片</view>
+      <view class="image-generation-list__desc">管理 AI 生成图片，选择满意的形象制作数字人</view>
+    </view>
+    <t-button icon="add" size="medium" theme="primary" bind:tap="goToCreate">制作</t-button>
+  </view>
+
+  <view wx:if="{{isLoading}}" class="image-generation-list__state">
+    <t-icon name="loading" size="58rpx" color="#00a884" />
+    <view class="image-generation-list__state-title">图片列表加载中</view>
+  </view>
+
+  <view wx:elif="{{records.length}}" class="image-generation-list__grid">
+    <view wx:for="{{records}}" wx:key="id" class="image-generation-list__record">
+      <view
+        class="image-generation-list__media {{item.imageUrl ? '' : 'image-generation-list__media--pending'}}"
+        data-index="{{index}}"
+        bind:tap="previewRecord"
+      >
+        <image wx:if="{{item.imageUrl}}" src="{{item.imageUrl}}" mode="aspectFill" />
+        <view wx:else class="image-generation-list__pending">
+          <t-icon
+            name="{{item.status === 'failed' ? 'close-circle' : 'time'}}"
+            size="48rpx"
+            color="{{item.status === 'failed' ? '#e44d5e' : '#00a884'}}"
+          />
+          <view class="image-generation-list__pending-title">{{item.statusText}}</view>
+        </view>
+        <view
+          class="image-generation-list__status {{item.status === 'succeeded' ? 'is-success' : ''}} {{item.status === 'failed' ? 'is-failed' : ''}}"
+        >
+          {{item.statusText}}
+        </view>
+        <view wx:if="{{item.imageUrl}}" class="image-generation-list__overlay">
+          <view class="image-generation-list__name">{{item.sceneName}}</view>
+          <view
+            wx:if="{{item.status === 'succeeded' && item.generatedImageId}}"
+            class="image-generation-list__action"
+            data-index="{{index}}"
+            catchtap="useForDigitalHuman"
+          >
+            制作
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="image-generation-list__state">
+    <t-icon name="image" size="68rpx" color="#8da1a4" />
+    <view class="image-generation-list__state-title">{{errorText || '暂无生成图片'}}</view>
+    <view class="image-generation-list__state-desc">
+      {{errorText ? '可以重试加载，或直接制作第一张图片' : '点击制作，生成第一张 AI 场景图片'}}
+    </view>
+    <view class="image-generation-list__state-actions">
+      <t-button wx:if="{{errorText}}" theme="light" size="medium" bind:tap="loadRecords">重试</t-button>
+      <t-button theme="primary" size="medium" bind:tap="goToCreate">制作</t-button>
+    </view>
+  </view>
+</view>

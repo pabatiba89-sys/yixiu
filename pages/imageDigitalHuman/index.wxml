@@ -1,9 +1,9 @@
-<t-navbar title="图生数字人" left-arrow />
+<t-navbar title="制作图生数字人" left-arrow />
 
 <view class="image-human">
   <view class="image-human__header">
-    <view class="image-human__title">图生数字人</view>
-    <view class="image-human__desc">上传一张本人图片和授权视频，提交后等待训练结果回填到我的数字人</view>
+    <view class="image-human__title">制作图生数字人</view>
+    <view class="image-human__desc">使用已生成的 AI 形象图和本人授权视频，提交数字人训练</view>
   </view>
 
   <view class="image-human__notice">
@@ -20,28 +20,29 @@
     <view class="image-human__step">
       <view class="image-human__step-index">1</view>
       <view>
-        <view class="image-human__label image-human__label--step">训练图片</view>
-        <view class="image-human__step-desc">支持 jpg / png / webp，单边 300-2000px，图片不超过 5MB</view>
+        <view class="image-human__label image-human__label--step">已选 AI 形象图</view>
+        <view class="image-human__step-desc">从 AI 场景生图记录中选择，用于本次数字人训练</view>
       </view>
     </view>
 
     <view wx:if="{{trainingImage}}" class="image-human__image-wrap">
       <image class="image-human__image" src="{{trainingImage.path}}" mode="aspectFill" />
       <view class="image-human__media-meta">
-        <text>{{trainingImage.width}}x{{trainingImage.height}} · {{trainingImage.sizeText}}</text>
-        <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeImage">删除</t-button>
+        <text>{{trainingImage.sceneName}}</text>
+        <t-button size="extra-small" theme="primary" variant="text" bind:tap="goToImageGeneration">重新选择</t-button>
       </view>
     </view>
     <view wx:else class="image-human__empty-media">
       <view class="image-human__empty-media-content">
         <t-icon name="image" size="72rpx" color="#12d6ad" />
-        <view class="image-human__empty-media-text">添加训练图片</view>
+        <view class="image-human__empty-media-text">请先从生图记录选择图片</view>
       </view>
     </view>
 
-    <view class="image-human__actions">
-      <t-button data-source="camera" icon="camera" size="medium" theme="primary" bind:tap="chooseImage">拍照</t-button>
-      <t-button data-source="album" icon="upload" size="medium" theme="light" bind:tap="chooseImage">上传</t-button>
+    <view class="image-human__single-action">
+      <t-button block theme="light" bind:tap="goToImageGeneration">
+        {{trainingImage ? '返回生图列表重新选择' : '去 AI 场景生图'}}
+      </t-button>
     </view>
   </view>
 
@@ -50,7 +51,7 @@
       <view class="image-human__step-index">2</view>
       <view>
         <view class="image-human__label image-human__label--step">授权视频</view>
-        <view class="image-human__step-desc">授权视频需与训练图片为同一人，时长不超过 2 分钟</view>
+        <view class="image-human__step-desc">选择团队已保存的视频，只有一条时会自动选中；也可录制或上传新视频</view>
       </view>
     </view>
 
@@ -58,29 +59,97 @@
       <view wx:for="{{authorizationLines}}" wx:key="*this">{{item}}</view>
     </view>
 
-    <view wx:if="{{authVideo}}" class="image-human__video-wrap">
-      <video
-        class="image-human__video"
-        src="{{authVideo.path}}"
-        controls="{{true}}"
-        object-fit="cover"
-        show-center-play-btn="{{true}}"
-      />
-      <view class="image-human__media-meta image-human__media-meta--dark">
-        <text>{{authVideo.durationText}} · {{authVideo.sizeText}}</text>
-        <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeAuthVideo">删除</t-button>
-      </view>
-    </view>
-    <view wx:else class="image-human__empty-media">
+    <view wx:if="{{isLoadingAuthVideo}}" class="image-human__empty-media">
       <view class="image-human__empty-media-content">
-        <t-icon name="video" size="72rpx" color="#12d6ad" />
-        <view class="image-human__empty-media-text">添加授权视频</view>
+        <t-icon name="loading" size="64rpx" color="#12d6ad" />
+        <view class="image-human__empty-media-text">正在读取团队授权视频</view>
       </view>
     </view>
 
-    <view class="image-human__actions">
-      <t-button data-source="camera" icon="camera" size="medium" theme="primary" bind:tap="chooseAuthVideo">录制</t-button>
-      <t-button data-source="album" icon="upload" size="medium" theme="light" bind:tap="chooseAuthVideo">上传</t-button>
+    <block wx:else>
+      <view wx:if="{{authVideoOptions.length}}" class="image-human__auth-library">
+        <view class="image-human__auth-library-head">
+          <text>团队授权视频</text>
+          <text>共 {{authVideoOptions.length}} 条</text>
+        </view>
+        <view
+          class="image-human__auth-select {{isAuthVideoDropdownOpen ? 'image-human__auth-select--open' : ''}}"
+          bind:tap="toggleAuthVideoDropdown"
+        >
+          <view class="image-human__auth-option-icon">
+            <t-icon name="video" size="36rpx" color="#0b796f" />
+          </view>
+          <view class="image-human__auth-option-info">
+            <view class="image-human__auth-option-name">
+              {{authVideo && authVideo.saved ? authVideo.name : '请选择授权视频'}}
+            </view>
+            <view class="image-human__auth-option-desc">
+              {{authVideo && authVideo.saved ? authVideo.metaText : '点击展开团队授权视频'}}
+            </view>
+          </view>
+          <t-icon name="{{isAuthVideoDropdownOpen ? 'chevron-up' : 'chevron-down'}}" size="40rpx" color="#667a7c" />
+        </view>
+        <view wx:if="{{isAuthVideoDropdownOpen}}" class="image-human__auth-dropdown">
+          <view class="image-human__auth-options">
+            <view
+              wx:for="{{authVideoOptions}}"
+              wx:key="key"
+              class="image-human__auth-option {{item.selected ? 'image-human__auth-option--active' : ''}}"
+              data-key="{{item.key}}"
+              bind:tap="selectSavedAuthVideo"
+            >
+              <view class="image-human__auth-option-info">
+                <view class="image-human__auth-option-name">{{item.name}}</view>
+                <view class="image-human__auth-option-desc">{{item.metaText}}</view>
+              </view>
+              <t-icon
+                name="{{item.selected ? 'check-circle-filled' : 'circle'}}"
+                size="40rpx"
+                color="{{item.selected ? '#12d6ad' : '#c7d3d1'}}"
+              />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{authVideo}}" class="image-human__video-wrap">
+        <video
+          class="image-human__video"
+          src="{{authVideo.path}}"
+          controls="{{true}}"
+          object-fit="cover"
+          show-center-play-btn="{{true}}"
+        />
+        <view class="image-human__media-meta image-human__media-meta--dark">
+          <text>{{authVideo.durationText}} · {{authVideo.sizeText}}</text>
+          <t-button
+            wx:if="{{!authVideo.saved}}"
+            icon="delete"
+            size="extra-small"
+            theme="danger"
+            variant="text"
+            bind:tap="removeAuthVideo"
+          >
+            删除
+          </t-button>
+          <text wx:else>已选团队视频</text>
+        </view>
+      </view>
+      <view wx:else class="image-human__empty-media" bind:tap="handleAuthVideoEmptyTap">
+        <view class="image-human__empty-media-content">
+          <t-icon name="video" size="72rpx" color="#12d6ad" />
+          <view class="image-human__empty-media-text"> {{authVideoEmptyText}} </view>
+        </view>
+      </view>
+    </block>
+
+    <view wx:if="{{allowAuthVideoUpload}}" class="image-human__actions">
+      <t-button data-source="camera" icon="camera" size="medium" theme="primary" bind:tap="chooseAuthVideo">
+        录制新视频
+      </t-button>
+      <t-button data-source="album" icon="upload" size="medium" theme="light" bind:tap="chooseAuthVideo">
+        上传新视频
+      </t-button>
     </view>
   </view>
 
@@ -105,6 +174,6 @@
     theme="primary"
     bind:tap="submitTraining"
   >
-    {{isSubmitting ? '提交中' : '提交图生数字人'}}
+    {{isSubmitting ? '提交中' : '使用生成图制作数字人'}}
   </t-button>
 </view>

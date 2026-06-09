@@ -1,18 +1,16 @@
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
+import { getAuthVideoId, getAuthVideoLibrary, selectAuthVideo } from '~/utils/authVideo';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
 
 const IMAGE_TRAIN_URL = '/api/aihuman/image/train';
+const AUTH_VIDEO_URL = '/api/aihuman/auth-videos';
 const FILE_UPLOAD_URL = buildApiUrl('/api/file/upload');
+const IMAGE_DIGITAL_HUMAN_SELECTION_KEY = 'image_digital_human_selection';
 const MAX_VIDEO_DURATION = 120;
 const VIDEO_PICKER_MAX_DURATION = 60;
 const MEDIA_PICKER_MAX_DURATION = 30;
-const IMAGE_MAX_SIZE = 5 * 1024 * 1024;
-const IMAGE_MIN_EDGE = 300;
-const IMAGE_MAX_EDGE = 2000;
-const IMAGE_MIN_RATIO = 0.4;
-const IMAGE_MAX_RATIO = 2.5;
 const MEDIA_SOURCE_RECORD = 'record';
 const MEDIA_SOURCE_LOCAL = 'local';
 
@@ -144,20 +142,6 @@ const getVideoInfo = (src) =>
     });
   });
 
-const getImageInfo = (src) =>
-  new Promise((resolve, reject) => {
-    if (!wx.getImageInfo) {
-      resolve({});
-      return;
-    }
-
-    wx.getImageInfo({
-      src,
-      success: resolve,
-      fail: () => reject(new Error('图片信息读取失败')),
-    });
-  });
-
 const buildUploadFormData = ({ fileName, fileInfo = {}, source = '' }) => ({
   filename: fileName,
   file_name: fileName,
@@ -272,19 +256,34 @@ const buildAuthorizationLines = (name) => [
   '创作使用',
 ];
 
+const getAuthVideoEmptyText = ({ selectionMode, allowUpload }) => {
+  if (selectionMode === 'choose') return '请选择一个团队授权视频';
+  if (allowUpload) return '暂无团队授权视频，点击上传';
+
+  return '暂无可用的团队授权视频';
+};
+
 Page({
   data: {
     name: '',
     trainingImage: null,
     authVideo: null,
+    authVideoOptions: [],
+    authVideoSelectionMode: 'upload',
+    allowAuthVideoUpload: true,
+    authVideoEmptyText: '暂无团队授权视频，请上传',
+    isAuthVideoDropdownOpen: false,
     authorizationLines: buildAuthorizationLines(''),
     trainingResult: null,
     isSubmitting: false,
+    isLoadingAuthVideo: false,
     canSubmit: false,
   },
 
-  onLoad() {
-    requireLogin();
+  async onLoad() {
+    if (!requireLogin()) return;
+    this.loadSelectedImage();
+    await this.loadSavedAuthVideo();
   },
 
   onNameChange(e) {
@@ -296,83 +295,85 @@ Page({
     });
   },
 
-  chooseImage(e) {
-    const { source } = e.currentTarget.dataset;
+  loadSelectedImage() {
+    const selection = wx.getStorageSync(IMAGE_DIGITAL_HUMAN_SELECTION_KEY) || {};
+    const imageUrl = formatApiUrl(selection.imageUrl || selection.image_url || selection.url);
 
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ['image'],
-      sourceType: [source],
-      sizeType: ['compressed', 'original'],
-      success: (res) => {
-        const file = res.tempFiles && res.tempFiles[0];
-
-        if (!file) return;
-        this.handlePickedImage(file, source);
-      },
-      fail: (err) => {
-        if (err && err.errMsg && err.errMsg.indexOf('cancel') > -1) return;
-        this.showToast('图片选择失败');
-      },
-    });
-  },
-
-  async handlePickedImage(file, source) {
-    const filePath = getPickedFilePath(file);
-
-    if (!filePath) {
-      this.showToast('图片路径读取失败');
-      return;
-    }
-    if (file.size && file.size > IMAGE_MAX_SIZE) {
-      this.showToast('图片不能超过 5MB');
-      return;
-    }
-
-    try {
-      const imageInfo = await getImageInfo(filePath);
-      const width = Number(imageInfo.width) || 0;
-      const height = Number(imageInfo.height) || 0;
-      const ratio = height ? width / height : 1;
-
-      if (width && height && (width < IMAGE_MIN_EDGE || height < IMAGE_MIN_EDGE)) {
-        this.showToast('图片单边不能小于 300px');
-        return;
-      }
-      if (width && height && (width > IMAGE_MAX_EDGE || height > IMAGE_MAX_EDGE)) {
-        this.showToast('图片单边不能超过 2000px');
-        return;
-      }
-      if (width && height && (ratio < IMAGE_MIN_RATIO || ratio > IMAGE_MAX_RATIO)) {
-        this.showToast('图片宽高比需在 0.4 到 2.5 之间');
-        return;
-      }
-
-      this.setData({
-        trainingImage: {
-          path: filePath,
-          source,
-          width,
-          height,
-          size: file.size || 0,
-          sizeText: formatFileSize(file.size),
-          name: getUploadFileName(filePath, 'digital-human-image.jpg'),
-        },
-      });
-      this.updateSubmitState();
-    } catch (err) {
-      this.showToast(err.message || '图片读取失败');
-    }
-  },
-
-  removeImage() {
     this.setData({
-      trainingImage: null,
+      trainingImage: imageUrl
+        ? {
+            generatedImageId: getText(
+              selection.generatedImageId ||
+                selection.generated_image_id ||
+                selection.imageGenerationId ||
+                selection.image_generation_id ||
+                selection.id,
+            ),
+            path: imageUrl,
+            url: imageUrl,
+            source: 'generated',
+            sceneName: getText(selection.sceneName || selection.scene_name) || 'AI 生成形象',
+            prompt: getText(selection.prompt),
+            taskId: getText(selection.taskId || selection.task_id),
+            name: `generated-digital-human-${Date.now()}.jpg`,
+          }
+        : null,
     });
     this.updateSubmitState();
   },
 
+  async loadSavedAuthVideo() {
+    this.setData({
+      isLoadingAuthVideo: true,
+    });
+
+    try {
+      const response = await request(AUTH_VIDEO_URL, 'GET');
+      const library = getAuthVideoLibrary(response);
+
+      this.setData({
+        authVideo: library.selectedVideo,
+        authVideoOptions: library.videos,
+        authVideoSelectionMode: library.selectionMode,
+        allowAuthVideoUpload: library.allowUpload,
+        authVideoEmptyText: getAuthVideoEmptyText(library),
+        isAuthVideoDropdownOpen: false,
+        isLoadingAuthVideo: false,
+      });
+    } catch (err) {
+      this.setData({
+        authVideo: null,
+        authVideoOptions: [],
+        authVideoSelectionMode: 'upload',
+        allowAuthVideoUpload: true,
+        authVideoEmptyText: '授权视频读取失败，可上传新视频',
+        isAuthVideoDropdownOpen: false,
+        isLoadingAuthVideo: false,
+      });
+    }
+    this.updateSubmitState();
+  },
+
+  goToImageGeneration() {
+    const pages = getCurrentPages();
+    const previousPage = pages.length > 1 ? pages[pages.length - 2] : null;
+
+    if (previousPage && previousPage.route === 'pages/imageGeneration/index') {
+      wx.navigateBack();
+      return;
+    }
+
+    wx.navigateTo({
+      url: '/pages/imageGeneration/index',
+    });
+  },
+
   chooseAuthVideo(e) {
+    if (!this.data.allowAuthVideoUpload) {
+      this.showToast('当前不允许上传授权视频');
+      return;
+    }
+
     const { source } = e.currentTarget.dataset;
 
     if (source === 'camera') {
@@ -390,6 +391,45 @@ Page({
     }
 
     this.chooseLocalAuthVideo();
+  },
+
+  selectSavedAuthVideo(e) {
+    const { key } = e.currentTarget.dataset;
+    const authVideo = this.data.authVideoOptions.find((item) => item.key === key);
+
+    if (!authVideo) return;
+
+    this.setData({
+      authVideo,
+      authVideoOptions: selectAuthVideo(this.data.authVideoOptions, key),
+      isAuthVideoDropdownOpen: false,
+    });
+    this.updateSubmitState();
+  },
+
+  toggleAuthVideoDropdown() {
+    if (!this.data.authVideoOptions.length) return;
+
+    this.setData({
+      isAuthVideoDropdownOpen: !this.data.isAuthVideoDropdownOpen,
+    });
+  },
+
+  handleAuthVideoEmptyTap() {
+    if (this.data.authVideoOptions.length) {
+      this.setData({
+        isAuthVideoDropdownOpen: true,
+      });
+      return;
+    }
+
+    this.chooseAuthVideo({
+      currentTarget: {
+        dataset: {
+          source: 'album',
+        },
+      },
+    });
   },
 
   chooseAuthVideoByApi({ sourceType, source = MEDIA_SOURCE_LOCAL }) {
@@ -529,12 +569,15 @@ Page({
       authVideo: {
         path: filePath,
         source,
+        saved: false,
         duration: duration || 0,
         durationText: duration ? formatDuration(duration) : '待识别',
         size: size || 0,
         sizeText: formatFileSize(size),
         name: name || getUploadFileName(filePath, 'auth-video.mp4'),
       },
+      authVideoOptions: selectAuthVideo(this.data.authVideoOptions),
+      isAuthVideoDropdownOpen: false,
     });
     this.updateSubmitState();
   },
@@ -620,10 +663,10 @@ Page({
   },
 
   updateSubmitState() {
-    const { trainingImage, authVideo } = this.data;
+    const { trainingImage, authVideo, isLoadingAuthVideo } = this.data;
 
     this.setData({
-      canSubmit: Boolean(trainingImage && authVideo),
+      canSubmit: Boolean(trainingImage && trainingImage.generatedImageId && authVideo && !isLoadingAuthVideo),
     });
   },
 
@@ -632,7 +675,11 @@ Page({
 
     if (!requireLogin()) return false;
     if (!trainingImage) {
-      this.showToast('请上传训练图片');
+      this.showToast('请先生成场景形象图');
+      return false;
+    }
+    if (!trainingImage.generatedImageId) {
+      this.showToast('生成图片缺少 ID，请重新选择');
       return false;
     }
     if (!authVideo) {
@@ -653,28 +700,41 @@ Page({
 
     try {
       const { trainingImage, authVideo, name } = this.data;
-      const [imageUrl, authVideoUrl] = await Promise.all([
-        this.uploadMediaFile({
-          filePath: trainingImage.path,
-          fileName: trainingImage.name,
-          source: 'aihuman-image-train',
-          failMessage: '训练图片上传失败',
-        }),
-        this.uploadMediaFile({
+      let authVideoUrl = authVideo.url || authVideo.path;
+      let authorizationVideoId = authVideo.authorizationVideoId || authVideo.id;
+
+      if (!authVideo.saved) {
+        authVideoUrl = await this.uploadMediaFile({
           filePath: authVideo.path,
           fileName: authVideo.name,
           source: 'aihuman-image-auth-video',
           failMessage: '授权视频上传失败',
-        }),
-      ]);
+        });
+        const savedResponse = await this.saveAuthVideo(authVideoUrl);
+
+        authorizationVideoId = getAuthVideoId(savedResponse);
+        if (!authorizationVideoId) {
+          const libraryResponse = await request(AUTH_VIDEO_URL, 'GET');
+          const library = getAuthVideoLibrary(libraryResponse);
+          const createdVideo = library.videos.find((item) => item.url === authVideoUrl) || library.selectedVideo;
+
+          authorizationVideoId = createdVideo && createdVideo.authorizationVideoId;
+        }
+      }
+      if (!authorizationVideoId) {
+        throw new Error('授权视频缺少 ID，请重新选择或上传');
+      }
+
       const result = await this.submitImageTraining({
-        imageUrl,
-        authVideoUrl,
+        generatedImageId: trainingImage.generatedImageId,
+        authorizationVideoId,
         name,
       });
       const trainingResult = {
         taskId: getTaskId(result),
-        imageUrl,
+        generatedImageId: trainingImage.generatedImageId,
+        imageUrl: trainingImage.url,
+        authorizationVideoId,
         authVideoUrl,
         response: result,
       };
@@ -688,6 +748,9 @@ Page({
         title: '已提交训练',
         icon: 'success',
       });
+      setTimeout(() => {
+        this.goToHumanList();
+      }, 600);
     } catch (err) {
       this.setData({
         isSubmitting: false,
@@ -696,19 +759,28 @@ Page({
     }
   },
 
-  submitImageTraining({ imageUrl, authVideoUrl, name }) {
+  saveAuthVideo(authVideoUrl) {
+    return request(
+      AUTH_VIDEO_URL,
+      'POST',
+      omitEmpty({
+        authVideoUrl,
+        auth_video_url: authVideoUrl,
+      }),
+    ).then((res) => getPayload(res));
+  },
+
+  submitImageTraining({ generatedImageId, authorizationVideoId, name }) {
     return request(
       IMAGE_TRAIN_URL,
       'POST',
       omitEmpty({
-        imageUrl,
-        image_url: imageUrl,
-        authVideoUrl,
-        auth_video_url: authVideoUrl,
+        generatedImageId,
+        authorizationVideoId,
+        authorization_video_id: authorizationVideoId,
         custom_tag: name,
         customTag: name,
         name,
-        coverUrl: imageUrl,
       }),
     ).then((res) => getPayload(res));
   },
@@ -792,7 +864,7 @@ Page({
   },
 
   goToHumanList() {
-    wx.navigateTo({
+    wx.redirectTo({
       url: '/pages/aihumanList/index?type=human',
     });
   },

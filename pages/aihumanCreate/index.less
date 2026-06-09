@@ -139,6 +139,107 @@
     line-height: 56rpx;
   }
 
+  &__auth-library {
+    margin-top: 24rpx;
+  }
+
+  &__auth-library-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14rpx;
+    color: @gy3;
+    font-size: 24rpx;
+    line-height: 36rpx;
+  }
+
+  &__auth-select {
+    display: flex;
+    align-items: center;
+    gap: 18rpx;
+    min-height: 108rpx;
+    padding: 18rpx 20rpx;
+    border: 1rpx solid @border-color;
+    border-radius: 20rpx;
+    background: @surface-muted;
+    box-sizing: border-box;
+  }
+
+  &__auth-select--open {
+    border-color: rgba(18, 214, 173, 0.64);
+    border-radius: 20rpx 20rpx 0 0;
+    background: @brand7-light;
+  }
+
+  &__auth-dropdown {
+    max-height: 480rpx;
+    overflow-y: auto;
+    border: 1rpx solid rgba(18, 214, 173, 0.4);
+    border-top: 0;
+    border-radius: 0 0 20rpx 20rpx;
+    background: @bg-color-white;
+  }
+
+  &__auth-options {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__auth-option {
+    display: flex;
+    align-items: center;
+    gap: 18rpx;
+    min-height: 96rpx;
+    padding: 16rpx 20rpx;
+    border-bottom: 1rpx solid @border-color;
+    background: @bg-color-white;
+    box-sizing: border-box;
+  }
+
+  &__auth-option:last-child {
+    border-bottom: 0;
+  }
+
+  &__auth-option--active {
+    background: @brand7-light;
+  }
+
+  &__auth-option-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    border-radius: 18rpx;
+    background: rgba(255, 255, 255, 0.94);
+    flex: 0 0 auto;
+  }
+
+  &__auth-option-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__auth-option-name {
+    color: @gy1;
+    font-size: 27rpx;
+    font-weight: 600;
+    line-height: 40rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__auth-option-desc {
+    margin-top: 2rpx;
+    color: @gy3;
+    font-size: 23rpx;
+    line-height: 34rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__requirements {
     display: flex;
     flex-direction: column;

@@ -1,6 +1,7 @@
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
+import { getAuthVideoId, getAuthVideoLibrary, selectAuthVideo } from '~/utils/authVideo';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
 
 const MAX_VIDEO_DURATION = 120;
@@ -9,6 +10,7 @@ const MEDIA_PICKER_MAX_DURATION = 30;
 const MAX_AUDIO_DURATION = 120;
 const SPEECH_RECOGNITION_DURATION = 60;
 const HUMAN_TRAIN_URL = '/api/aihuman/train';
+const AUTH_VIDEO_URL = '/api/aihuman/auth-videos';
 const VOICE_TRAIN_URL = '/api/ai-voice/train';
 const HUMAN_LIST_URL = '/api/aihuman/list';
 const VOICE_LIST_URL = '/api/ai-voice/list';
@@ -573,6 +575,13 @@ const getDurationFromUrl = (url) => {
   return Math.ceil(Number(matched[1]) / 1000);
 };
 
+const getAuthVideoEmptyText = ({ selectionMode, allowUpload }) => {
+  if (selectionMode === 'choose') return '请选择一个团队授权视频';
+  if (allowUpload) return '暂无团队授权视频，点击上传';
+
+  return '暂无可用的团队授权视频';
+};
+
 Page({
   data: {
     type: 'human',
@@ -582,6 +591,12 @@ Page({
     userName: '',
     video: null,
     authorizationVideo: null,
+    authVideoOptions: [],
+    authVideoSelectionMode: 'upload',
+    allowAuthVideoUpload: true,
+    authVideoEmptyText: '暂无团队授权视频，请上传',
+    isAuthVideoDropdownOpen: false,
+    isLoadingAuthVideo: false,
     audioFile: null,
     isRecording: false,
     recordingText: '0:00',
@@ -647,6 +662,9 @@ Page({
     if (type === 'video') {
       this.loadVideoDraft();
     }
+    if (type === 'human') {
+      this.loadTeamAuthVideos();
+    }
     this.updateSubmitState();
     this.loadHotTopics();
     if (type === 'human' || type === 'voice') {
@@ -669,6 +687,38 @@ Page({
         hotTopics: DEFAULT_HOT_TOPICS,
       });
     }
+  },
+
+  async loadTeamAuthVideos() {
+    this.setData({
+      isLoadingAuthVideo: true,
+    });
+
+    try {
+      const response = await request(AUTH_VIDEO_URL, 'GET');
+      const library = getAuthVideoLibrary(response);
+
+      this.setData({
+        authorizationVideo: library.selectedVideo,
+        authVideoOptions: library.videos,
+        authVideoSelectionMode: library.selectionMode,
+        allowAuthVideoUpload: library.allowUpload,
+        authVideoEmptyText: getAuthVideoEmptyText(library),
+        isAuthVideoDropdownOpen: false,
+        isLoadingAuthVideo: false,
+      });
+    } catch (err) {
+      this.setData({
+        authorizationVideo: null,
+        authVideoOptions: [],
+        authVideoSelectionMode: 'upload',
+        allowAuthVideoUpload: true,
+        authVideoEmptyText: '授权视频读取失败，可上传新视频',
+        isAuthVideoDropdownOpen: false,
+        isLoadingAuthVideo: false,
+      });
+    }
+    this.updateSubmitState();
   },
 
   loadVideoDraft() {
@@ -798,6 +848,11 @@ Page({
   },
 
   recordAuthorizationVideo() {
+    if (!this.data.allowAuthVideoUpload) {
+      this.showToast('当前不允许上传授权视频');
+      return;
+    }
+
     this.selectVideo({
       field: 'authorizationVideo',
       source: 'camera',
@@ -805,9 +860,47 @@ Page({
   },
 
   chooseAuthorizationVideo() {
+    if (!this.data.allowAuthVideoUpload) {
+      this.showToast('当前不允许上传授权视频');
+      return;
+    }
+
     this.chooseLocalVideo({
       field: 'authorizationVideo',
     });
+  },
+
+  selectSavedAuthVideo(e) {
+    const { key } = e.currentTarget.dataset;
+    const authorizationVideo = this.data.authVideoOptions.find((item) => item.key === key);
+
+    if (!authorizationVideo) return;
+
+    this.setData({
+      authorizationVideo,
+      authVideoOptions: selectAuthVideo(this.data.authVideoOptions, key),
+      isAuthVideoDropdownOpen: false,
+    });
+    this.updateSubmitState();
+  },
+
+  toggleAuthVideoDropdown() {
+    if (!this.data.authVideoOptions.length) return;
+
+    this.setData({
+      isAuthVideoDropdownOpen: !this.data.isAuthVideoDropdownOpen,
+    });
+  },
+
+  handleAuthVideoEmptyTap() {
+    if (this.data.authVideoOptions.length) {
+      this.setData({
+        isAuthVideoDropdownOpen: true,
+      });
+      return;
+    }
+
+    this.chooseAuthorizationVideo();
   },
 
   chooseVideo(e) {
@@ -1060,8 +1153,15 @@ Page({
         duration: duration || 0,
         durationText: duration ? formatDuration(duration) : '待识别',
         size: size || 0,
+        saved: false,
       },
     });
+    if (field === 'authorizationVideo') {
+      this.setData({
+        authVideoOptions: selectAuthVideo(this.data.authVideoOptions),
+        isAuthVideoDropdownOpen: false,
+      });
+    }
     this.updateSubmitState();
   },
 
@@ -1867,8 +1967,17 @@ Page({
   },
 
   updateSubmitState() {
-    const { type, userName, video, authorizationVideo, audioFile, generatedTitle, generatedContent, isUploadingMedia } =
-      this.data;
+    const {
+      type,
+      userName,
+      video,
+      authorizationVideo,
+      audioFile,
+      generatedTitle,
+      generatedContent,
+      isUploadingMedia,
+      isLoadingAuthVideo,
+    } = this.data;
     let canSubmit = Boolean(getText(userName) && video && authorizationVideo);
 
     if (type === 'voice') {
@@ -1878,7 +1987,7 @@ Page({
     }
 
     this.setData({
-      canSubmit: canSubmit && !isUploadingMedia,
+      canSubmit: canSubmit && !isUploadingMedia && !isLoadingAuthVideo,
     });
   },
 
@@ -2007,9 +2116,28 @@ Page({
           failMessage: '授权视频上传失败',
         }),
       ]);
+      let authorizationVideoId = authorizationVideo.authorizationVideoId || authorizationVideo.id;
+
+      if (!authorizationVideo.saved) {
+        const savedResponse = await this.saveAuthVideo(authorizationVideoUrl);
+
+        authorizationVideoId = getAuthVideoId(savedResponse);
+        if (!authorizationVideoId) {
+          const libraryResponse = await request(AUTH_VIDEO_URL, 'GET');
+          const library = getAuthVideoLibrary(libraryResponse);
+          const createdVideo =
+            library.videos.find((item) => item.url === authorizationVideoUrl) || library.selectedVideo;
+
+          authorizationVideoId = createdVideo && createdVideo.authorizationVideoId;
+        }
+      }
+      if (!authorizationVideoId) {
+        throw new Error('授权视频缺少 ID，请重新选择或上传');
+      }
       const humanRes = await this.submitHumanTraining({
         name: userName,
         videoUrl,
+        authorizationVideoId,
         authorizationVideoUrl,
         authorizationText,
       });
@@ -2018,6 +2146,7 @@ Page({
         ...humanRes,
         taskId: humanRes.taskId || humanRes.id || (humanRes.data && (humanRes.data.taskId || humanRes.data.id)),
         videoUrl,
+        authorizationVideoId,
         authVideoUrl: authorizationVideoUrl,
       };
     } finally {
@@ -2047,11 +2176,13 @@ Page({
     return url;
   },
 
-  submitHumanTraining({ name, videoUrl, authorizationVideoUrl, authorizationText }) {
+  submitHumanTraining({ name, videoUrl, authorizationVideoId, authorizationVideoUrl, authorizationText }) {
     return request(HUMAN_TRAIN_URL, 'POST', {
       name,
       custom_tag: name,
       video_url: videoUrl,
+      authorizationVideoId,
+      authorization_video_id: authorizationVideoId,
       auth_video_url: authorizationVideoUrl,
       authorization_text: authorizationText,
     }).then((res) => {
@@ -2062,6 +2193,13 @@ Page({
         videoUrl,
         authVideoUrl: authorizationVideoUrl,
       };
+    });
+  },
+
+  saveAuthVideo(authVideoUrl) {
+    return request(AUTH_VIDEO_URL, 'POST', {
+      authVideoUrl,
+      auth_video_url: authVideoUrl,
     });
   },
 

@@ -61,36 +61,109 @@
         <view class="aihuman-create__step-index">2</view>
         <view>
           <view class="aihuman-create__label aihuman-create__label--step">授权视频文件</view>
-          <view class="aihuman-create__step-desc">请本人按下方文案录制授权视频，时长不超过 2 分钟</view>
+          <view class="aihuman-create__step-desc"
+            >选择团队已保存的视频，只有一条时会自动选中；也可录制或上传新视频</view
+          >
         </view>
       </view>
       <view class="aihuman-create__script">
         <view wx:for="{{authorizationLines}}" wx:key="*this">{{item}}</view>
       </view>
-      <view wx:if="{{authorizationVideo}}" class="aihuman-create__video-wrap aihuman-create__video-wrap--auth">
-        <video
-          class="aihuman-create__video"
-          src="{{authorizationVideo.path}}"
-          controls="{{true}}"
-          object-fit="cover"
-          show-center-play-btn="{{true}}"
-        />
-        <view class="aihuman-create__video-meta">
-          <text>{{authorizationVideo.durationText}}</text>
-          <t-button icon="delete" size="extra-small" theme="danger" variant="text" bind:tap="removeAuthorizationVideo">
-            删除
-          </t-button>
-        </view>
-      </view>
-      <view wx:else class="aihuman-create__empty-video aihuman-create__empty-video--auth">
+
+      <view wx:if="{{isLoadingAuthVideo}}" class="aihuman-create__empty-video aihuman-create__empty-video--auth">
         <view class="aihuman-create__empty-video-content">
-          <t-icon name="video" size="72rpx" color="#12d6ad" />
-          <view class="aihuman-create__empty-video-text">添加授权视频</view>
+          <t-icon name="loading" size="64rpx" color="#12d6ad" />
+          <view class="aihuman-create__empty-video-text">正在读取团队授权视频</view>
         </view>
       </view>
-      <view class="aihuman-create__actions">
-        <t-button icon="camera" size="medium" theme="primary" bind:tap="recordAuthorizationVideo"> 录制 </t-button>
-        <t-button icon="upload" size="medium" theme="light" bind:tap="chooseAuthorizationVideo"> 上传 </t-button>
+
+      <block wx:else>
+        <view wx:if="{{authVideoOptions.length}}" class="aihuman-create__auth-library">
+          <view class="aihuman-create__auth-library-head">
+            <text>团队授权视频</text>
+            <text>共 {{authVideoOptions.length}} 条</text>
+          </view>
+          <view
+            class="aihuman-create__auth-select {{isAuthVideoDropdownOpen ? 'aihuman-create__auth-select--open' : ''}}"
+            bind:tap="toggleAuthVideoDropdown"
+          >
+            <view class="aihuman-create__auth-option-icon">
+              <t-icon name="video" size="36rpx" color="#0b796f" />
+            </view>
+            <view class="aihuman-create__auth-option-info">
+              <view class="aihuman-create__auth-option-name">
+                {{authorizationVideo && authorizationVideo.saved ? authorizationVideo.name : '请选择授权视频'}}
+              </view>
+              <view class="aihuman-create__auth-option-desc">
+                {{authorizationVideo && authorizationVideo.saved ? authorizationVideo.metaText :
+                '点击展开团队授权视频'}}
+              </view>
+            </view>
+            <t-icon name="{{isAuthVideoDropdownOpen ? 'chevron-up' : 'chevron-down'}}" size="40rpx" color="#667a7c" />
+          </view>
+          <view wx:if="{{isAuthVideoDropdownOpen}}" class="aihuman-create__auth-dropdown">
+            <view class="aihuman-create__auth-options">
+              <view
+                wx:for="{{authVideoOptions}}"
+                wx:key="key"
+                class="aihuman-create__auth-option {{item.selected ? 'aihuman-create__auth-option--active' : ''}}"
+                data-key="{{item.key}}"
+                bind:tap="selectSavedAuthVideo"
+              >
+                <view class="aihuman-create__auth-option-info">
+                  <view class="aihuman-create__auth-option-name">{{item.name}}</view>
+                  <view class="aihuman-create__auth-option-desc">{{item.metaText}}</view>
+                </view>
+                <t-icon
+                  name="{{item.selected ? 'check-circle-filled' : 'circle'}}"
+                  size="40rpx"
+                  color="{{item.selected ? '#12d6ad' : '#c7d3d1'}}"
+                />
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{authorizationVideo}}" class="aihuman-create__video-wrap aihuman-create__video-wrap--auth">
+          <video
+            class="aihuman-create__video"
+            src="{{authorizationVideo.path}}"
+            controls="{{true}}"
+            object-fit="cover"
+            show-center-play-btn="{{true}}"
+          />
+          <view class="aihuman-create__video-meta">
+            <text>{{authorizationVideo.durationText}}</text>
+            <t-button
+              wx:if="{{!authorizationVideo.saved}}"
+              icon="delete"
+              size="extra-small"
+              theme="danger"
+              variant="text"
+              bind:tap="removeAuthorizationVideo"
+            >
+              删除
+            </t-button>
+            <text wx:else>已选团队视频</text>
+          </view>
+        </view>
+        <view
+          wx:else
+          class="aihuman-create__empty-video aihuman-create__empty-video--auth"
+          bind:tap="handleAuthVideoEmptyTap"
+        >
+          <view class="aihuman-create__empty-video-content">
+            <t-icon name="video" size="72rpx" color="#12d6ad" />
+            <view class="aihuman-create__empty-video-text"> {{authVideoEmptyText}} </view>
+          </view>
+        </view>
+      </block>
+
+      <view wx:if="{{allowAuthVideoUpload}}" class="aihuman-create__actions">
+        <t-button icon="camera" size="medium" theme="primary" bind:tap="recordAuthorizationVideo">
+          录制新视频
+        </t-button>
+        <t-button icon="upload" size="medium" theme="light" bind:tap="chooseAuthorizationVideo"> 上传新视频 </t-button>
       </view>
     </view>
   </block>

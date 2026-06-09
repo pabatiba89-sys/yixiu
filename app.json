@@ -6,6 +6,8 @@
     "pages/my/index",
     "pages/digitalHuman/index",
     "pages/aihumanList/index",
+    "pages/imageGeneration/index",
+    "pages/imageGenerationCreate/index",
     "pages/imageDigitalHuman/index",
     "pages/videoChat/index",
     "pages/aihumanCreate/index",
@@ -22,7 +24,7 @@
   },
   "plugins": {
     "WechatSI": {
-      "version": "0.3.5",
+      "version": "0.3.7",
       "provider": "wx069ba97219f66d99"
     }
   },
