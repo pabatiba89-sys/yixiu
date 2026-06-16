@@ -1,4 +1,4 @@
-<t-navbar title="生成图片" left-arrow />
+<t-navbar title="生成图片" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="image-generation-list">
   <view class="image-generation-list__header">

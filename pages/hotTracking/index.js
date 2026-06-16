@@ -2,10 +2,36 @@ import Message from 'tdesign-miniprogram/message/index';
 import request from '~/api/request';
 
 const HOTLIST_API = '/api/hotlist/list';
+const MEDIA_HOTLIST_API = '/api/hotlist/search';
 const SCRIPT_FLOW_STORAGE_KEY = 'hot_topic_script_flow';
 const HOME_SHARE_PATH = '/pages/hotTracking/index';
 const HOME_SHARE_IMAGE = '/static/home/swiper0.png';
+const DEFAULT_VIEW = 'aggregate';
+const MEDIA_VIEW = 'media';
 const DEFAULT_CATEGORY = 'all';
+const DEFAULT_MEDIA_SOURCE = '抖音';
+const VIEW_TABS = [
+  {
+    key: DEFAULT_VIEW,
+    label: '热点聚合',
+  },
+  {
+    key: MEDIA_VIEW,
+    label: '媒体热点',
+  },
+];
+const MEDIA_SOURCE_CONFIG = {
+  抖音: '🎵',
+  B站: '📺',
+  微博: '📣',
+  百度文娱: '🎬',
+  头条新闻: '📰',
+  腾讯新闻: '📱',
+  纽约时报: '🌎',
+  BBC: '🌐',
+  法广: '📻',
+  澎湃新闻: '🌊',
+};
 const CATEGORY_CONFIG = {
   all: {
     label: '综合',
@@ -264,9 +290,63 @@ const buildCategoryList = () =>
     requestValue: getCategoryRequestValue(key),
   }));
 
+const getMediaSourceIcon = (source) => MEDIA_SOURCE_CONFIG[getText(source)] || '📰';
+
+const normalizeMediaBoards = (response = {}) => {
+  const root = response.data || response || {};
+  const payload = root.data || root;
+  const items = getArray(payload);
+  const boardMap = {};
+
+  items.forEach((item, index) => {
+    const source = pickText(item.source, item.platform, item.site, '其他媒体');
+
+    if (!boardMap[source]) {
+      boardMap[source] = {
+        id: `media-${source}`,
+        source,
+        category: pickText(item.rootCategory, item.category, '媒体'),
+        title: source,
+        icon: getMediaSourceIcon(source),
+        items: [],
+      };
+    }
+
+    boardMap[source].items.push({
+      id: pickText(item.id, item.simHash, item.url, `${source}-${index}`),
+      rank: Number(item.rank || boardMap[source].items.length + 1),
+      title: pickText(item.title, item.name, item.keyword, `热点 ${index + 1}`),
+      heatLabel: '',
+      url: pickText(item.url, item.link),
+    });
+  });
+
+  const sourceOrder = Object.keys(MEDIA_SOURCE_CONFIG);
+
+  return Object.keys(boardMap)
+    .map((source) => boardMap[source])
+    .sort((prev, next) => {
+      const prevIndex = sourceOrder.indexOf(prev.source);
+      const nextIndex = sourceOrder.indexOf(next.source);
+      const prevOrder = prevIndex === -1 ? sourceOrder.length : prevIndex;
+      const nextOrder = nextIndex === -1 ? sourceOrder.length : nextIndex;
+
+      return prevOrder - nextOrder;
+    });
+};
+
+const buildMediaSourceList = () =>
+  Object.keys(MEDIA_SOURCE_CONFIG).map((source) => ({
+    key: source,
+    label: source,
+    icon: MEDIA_SOURCE_CONFIG[source],
+  }));
+
 Page({
   data: {
     enable: false,
+    activeView: DEFAULT_VIEW,
+    viewTabs: VIEW_TABS,
     activeCategory: DEFAULT_CATEGORY,
     categories: [
       {
@@ -279,12 +359,31 @@ Page({
     boards: [],
     visibleBoards: [],
     activeCategoryLabel: getCategoryLabel(DEFAULT_CATEGORY),
+    aggregateLoaded: false,
+    mediaBoards: [],
+    visibleMediaBoards: [],
+    mediaSources: buildMediaSourceList(),
+    activeMediaSource: DEFAULT_MEDIA_SOURCE,
+    activeMediaSourceLabel: DEFAULT_MEDIA_SOURCE,
+    mediaLoaded: false,
+    mediaLoading: false,
   },
 
   async onLoad(options = {}) {
     const initialCategory = resolveCategoryKey(options.category);
+    const initialView = options.tab === MEDIA_VIEW ? MEDIA_VIEW : DEFAULT_VIEW;
 
     this.showShareMenu();
+    this.setData({
+      activeView: initialView,
+      activeMediaSource: getText(options.source) || DEFAULT_MEDIA_SOURCE,
+    });
+
+    if (initialView === MEDIA_VIEW) {
+      await this.loadMediaBoards();
+      return;
+    }
+
     await this.loadHotBoards(initialCategory);
   },
 
@@ -298,12 +397,22 @@ Page({
   },
 
   getShareTitle() {
+    if (this.data.activeView === MEDIA_VIEW) {
+      return `${this.data.activeMediaSourceLabel || DEFAULT_MEDIA_SOURCE}热点，一键生成短视频文案`;
+    }
+
     const category = this.data.activeCategoryLabel || getCategoryLabel(DEFAULT_CATEGORY);
 
     return `${category}热点跟踪，一键生成短视频文案`;
   },
 
   getSharePath() {
+    if (this.data.activeView === MEDIA_VIEW) {
+      return `${HOME_SHARE_PATH}?tab=${MEDIA_VIEW}&source=${encodeURIComponent(
+        this.data.activeMediaSource || DEFAULT_MEDIA_SOURCE,
+      )}`;
+    }
+
     return `${HOME_SHARE_PATH}?category=${encodeURIComponent(this.data.activeCategory || DEFAULT_CATEGORY)}`;
   },
 
@@ -316,9 +425,14 @@ Page({
   },
 
   onShareTimeline() {
+    const query =
+      this.data.activeView === MEDIA_VIEW
+        ? `tab=${MEDIA_VIEW}&source=${encodeURIComponent(this.data.activeMediaSource || DEFAULT_MEDIA_SOURCE)}`
+        : `category=${encodeURIComponent(this.data.activeCategory || DEFAULT_CATEGORY)}`;
+
     return {
       title: this.getShareTitle(),
-      query: `category=${encodeURIComponent(this.data.activeCategory || DEFAULT_CATEGORY)}`,
+      query,
       imageUrl: HOME_SHARE_IMAGE,
     };
   },
@@ -333,7 +447,11 @@ Page({
     });
 
     try {
-      await this.loadHotBoards(this.data.activeCategory);
+      if (this.data.activeView === MEDIA_VIEW) {
+        await this.loadMediaBoards();
+      } else {
+        await this.loadHotBoards(this.data.activeCategory);
+      }
     } finally {
       setTimeout(() => {
         this.setData({
@@ -364,6 +482,10 @@ Page({
     return boards.filter((board) => board.categoryKey === category);
   },
 
+  filterMediaBoards(boards, source) {
+    return boards.filter((board) => board.source === source);
+  },
+
   async loadHotBoards(category = DEFAULT_CATEGORY) {
     const requestCategory = getCategoryRequestValue(category);
 
@@ -384,6 +506,70 @@ Page({
         duration: 3000,
         content: '热榜接口加载失败，请稍后重试',
       });
+    } finally {
+      this.setData({
+        aggregateLoaded: true,
+      });
+    }
+  },
+
+  setMediaBoardState(boards, source = this.data.activeMediaSource) {
+    const normalizedBoards = Array.isArray(boards) ? boards : [];
+    const mediaSources = buildMediaSourceList();
+    const activeMediaSource = mediaSources.some((item) => item.key === source) ? source : DEFAULT_MEDIA_SOURCE;
+
+    this.setData({
+      mediaBoards: normalizedBoards,
+      visibleMediaBoards: this.filterMediaBoards(normalizedBoards, activeMediaSource),
+      mediaSources,
+      activeMediaSource,
+      activeMediaSourceLabel: activeMediaSource,
+      mediaLoaded: true,
+    });
+  },
+
+  async loadMediaBoards() {
+    this.setData({
+      mediaLoading: true,
+    });
+
+    try {
+      const res = await request(MEDIA_HOTLIST_API, 'GET', {
+        limit: 0,
+      });
+      const boards = normalizeMediaBoards(res);
+
+      this.setMediaBoardState(boards);
+    } catch (err) {
+      this.setMediaBoardState([]);
+      Message.warning({
+        context: this,
+        offset: [120, 32],
+        duration: 3000,
+        content: '热点加载失败，请稍后重试',
+      });
+    } finally {
+      this.setData({
+        mediaLoading: false,
+      });
+    }
+  },
+
+  async onViewTabTap(e) {
+    const activeView = getText(e.currentTarget.dataset.view) || DEFAULT_VIEW;
+
+    if (activeView === this.data.activeView) return;
+
+    this.setData({
+      activeView,
+    });
+
+    if (activeView === MEDIA_VIEW && !this.data.mediaLoaded) {
+      await this.loadMediaBoards();
+    }
+
+    if (activeView === DEFAULT_VIEW && !this.data.aggregateLoaded) {
+      await this.loadHotBoards(this.data.activeCategory);
     }
   },
 
@@ -397,6 +583,16 @@ Page({
     });
 
     await this.loadHotBoards(requestCategory || activeCategory);
+  },
+
+  onMediaSourceTap(e) {
+    const activeMediaSource = getText(e.currentTarget.dataset.source) || DEFAULT_MEDIA_SOURCE;
+
+    this.setData({
+      activeMediaSource,
+      activeMediaSourceLabel: activeMediaSource,
+      visibleMediaBoards: this.filterMediaBoards(this.data.mediaBoards, activeMediaSource),
+    });
   },
 
   onTopicTap(e) {

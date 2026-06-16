@@ -2,15 +2,11 @@ import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
+import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
 const IMAGE_GENERATION_CREATE_URL = '/api/image-generation/create';
 const FILE_UPLOAD_URL = buildApiUrl('/api/file/upload');
 const PLAN_PURCHASE_PATH = '/pages/planPurchase/index';
-const IMAGE_MAX_SIZE = 5 * 1024 * 1024;
-const IMAGE_MIN_EDGE = 300;
-const IMAGE_MAX_EDGE = 2000;
-const IMAGE_MIN_RATIO = 0.4;
-const IMAGE_MAX_RATIO = 2.5;
 const SCENE_MODE_TEMPLATE = 'template';
 const SCENE_MODE_UPLOAD = 'upload';
 const DEFAULT_SCENE_PROMPT =
@@ -345,6 +341,10 @@ Page({
 
   onLoad() {
     requireLogin();
+    preloadSubscribeMessageTemplates({
+      type: 'image',
+      title: '图片生成',
+    });
   },
 
   onSceneModeChange(e) {
@@ -420,29 +420,11 @@ Page({
       this.showToast('图片路径读取失败');
       return;
     }
-    if (file.size && file.size > IMAGE_MAX_SIZE) {
-      this.showToast('图片不能超过 5MB');
-      return;
-    }
 
     try {
       const imageInfo = await getImageInfo(filePath);
       const width = Number(imageInfo.width) || 0;
       const height = Number(imageInfo.height) || 0;
-      const ratio = height ? width / height : 1;
-
-      if (width && height && (width < IMAGE_MIN_EDGE || height < IMAGE_MIN_EDGE)) {
-        this.showToast('图片单边不能小于 300px');
-        return;
-      }
-      if (width && height && (width > IMAGE_MAX_EDGE || height > IMAGE_MAX_EDGE)) {
-        this.showToast('图片单边不能超过 2000px');
-        return;
-      }
-      if (width && height && (ratio < IMAGE_MIN_RATIO || ratio > IMAGE_MAX_RATIO)) {
-        this.showToast('图片宽高比需在 0.4 到 2.5 之间');
-        return;
-      }
 
       this.setData({
         sourceImage: {
@@ -493,24 +475,11 @@ Page({
       this.showToast('场景图片路径读取失败');
       return;
     }
-    if (file.size && file.size > IMAGE_MAX_SIZE) {
-      this.showToast('场景图片不能超过 5MB');
-      return;
-    }
 
     try {
       const imageInfo = await getImageInfo(filePath);
       const width = Number(imageInfo.width) || 0;
       const height = Number(imageInfo.height) || 0;
-
-      if (width && height && (width < IMAGE_MIN_EDGE || height < IMAGE_MIN_EDGE)) {
-        this.showToast('场景图片单边不能小于 300px');
-        return;
-      }
-      if (width && height && (width > IMAGE_MAX_EDGE || height > IMAGE_MAX_EDGE)) {
-        this.showToast('场景图片单边不能超过 2000px');
-        return;
-      }
 
       this.setData({
         sceneImage: {
@@ -594,6 +563,8 @@ Page({
 
   async generateImage() {
     if (this.data.isGenerating || !requireLogin() || !this.validateGeneration()) return;
+
+    await this.requestMessageSubscribe();
 
     this.setData({
       isGenerating: true,
@@ -681,6 +652,13 @@ Page({
       }
       this.showToast(getErrorMessage(err, '图片生成失败'));
     }
+  },
+
+  async requestMessageSubscribe() {
+    await requestSubscribeMessageOnce({
+      type: 'image',
+      title: '图片生成',
+    });
   },
 
   showQuotaPrompt({ message, requiredMinimum, videoRemaining }) {

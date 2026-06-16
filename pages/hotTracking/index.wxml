@@ -10,11 +10,31 @@
       <view class="hot-home__nav">
         <view class="hot-home__nav-title-row">
           <view class="hot-home__nav-title">热点跟踪</view>
-          <view class="hot-home__nav-badge">{{activeCategoryLabel}}</view>
+          <view class="hot-home__nav-badge">
+            {{activeView === 'media' ? activeMediaSourceLabel : activeCategoryLabel}}
+          </view>
         </view>
       </view>
 
-      <scroll-view scroll-x class="hot-home__category-scroll" show-scrollbar="{{false}}">
+      <view class="hot-home__view-tabs">
+        <view
+          wx:for="{{viewTabs}}"
+          wx:key="key"
+          class="hot-home__view-tab {{item.key === activeView ? 'hot-home__view-tab--active' : ''}}"
+          hover-class="hot-home__view-tab--hover"
+          data-view="{{item.key}}"
+          bind:tap="onViewTabTap"
+        >
+          {{item.label}}
+        </view>
+      </view>
+
+      <scroll-view
+        wx:if="{{activeView === 'aggregate'}}"
+        scroll-x
+        class="hot-home__category-scroll"
+        show-scrollbar="{{false}}"
+      >
         <view class="hot-home__category-row">
           <view
             wx:for="{{categories}}"
@@ -31,7 +51,7 @@
         </view>
       </scroll-view>
 
-      <view class="hot-home__board-list">
+      <view wx:if="{{activeView === 'aggregate'}}" class="hot-home__board-list">
         <view wx:for="{{visibleBoards}}" wx:for-item="board" wx:key="id" class="hot-home__board">
           <view class="hot-home__board-head">
             <view class="hot-home__board-title-wrap">
@@ -71,6 +91,60 @@
 
         <view wx:if="{{!visibleBoards.length}}" class="hot-home__empty">暂无热榜数据</view>
       </view>
+
+      <block wx:else>
+        <scroll-view scroll-x class="hot-home__category-scroll" show-scrollbar="{{false}}">
+          <view class="hot-home__category-row">
+            <view
+              wx:for="{{mediaSources}}"
+              wx:key="key"
+              class="hot-home__category {{item.key === activeMediaSource ? 'hot-home__category--active' : ''}}"
+              hover-class="hot-home__category--hover"
+              data-source="{{item.key}}"
+              bind:tap="onMediaSourceTap"
+            >
+              <text class="hot-home__category-icon">{{item.icon}}</text>
+              <text class="hot-home__category-text">{{item.label}}</text>
+            </view>
+          </view>
+        </scroll-view>
+
+        <view class="hot-home__board-list">
+          <view
+            wx:for="{{visibleMediaBoards}}"
+            wx:for-item="board"
+            wx:key="id"
+            class="hot-home__board hot-home__board--source"
+          >
+            <view class="hot-home__topic-list hot-home__topic-list--source">
+              <view
+                wx:for="{{board.items}}"
+                wx:for-item="topic"
+                wx:key="id"
+                class="hot-home__topic"
+                hover-class="hot-home__topic--hover"
+                data-url="{{topic.url}}"
+                data-title="{{topic.title}}"
+                data-category="{{board.category}}"
+                bind:tap="onTopicTap"
+              >
+                <view class="hot-home__topic-rank hot-home__topic-rank--{{topic.rank < 4 ? topic.rank : 'normal'}}">
+                  {{topic.rank}}
+                </view>
+                <view class="hot-home__topic-main">
+                  <view class="hot-home__topic-title-row">
+                    <view class="hot-home__topic-title">{{topic.title}}</view>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <view wx:if="{{!visibleMediaBoards.length}}" class="hot-home__empty">
+            {{mediaLoading ? '热点加载中...' : '暂无热点数据'}}
+          </view>
+        </view>
+      </block>
     </view>
   </t-pull-down-refresh>
 </view>

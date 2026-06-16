@@ -3,10 +3,29 @@ import config from './config';
 import Mock from './mock/index';
 import createBus from './utils/eventBus';
 import { connectSocket, fetchUnreadNum } from './mock/chat';
+import { navigateBackOrHome } from './utils/auth';
 
 if (config.isMock) {
   Mock();
 }
+
+const injectPageNavbarBackHandler = () => {
+  if (typeof Page !== 'function' || Page.__navbarBackInjected) return;
+
+  const originalPage = Page;
+  const patchedPage = (options = {}) =>
+    originalPage({
+      handleNavbarBack() {
+        navigateBackOrHome();
+      },
+      ...options,
+    });
+
+  patchedPage.__navbarBackInjected = true;
+  Page = patchedPage;
+};
+
+injectPageNavbarBackHandler();
 
 App({
   onLaunch() {

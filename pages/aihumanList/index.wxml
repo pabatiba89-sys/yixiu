@@ -1,4 +1,4 @@
-<t-navbar title="{{title}}" left-arrow />
+<t-navbar title="{{title}}" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="aihuman-list">
   <block wx:if="{{type === 'video'}}">
@@ -17,7 +17,7 @@
             theme="primary"
             bind:tap="saveDetailVideo"
           >
-            保存视频
+            保存
           </t-button>
           <t-button
             wx:if="{{detailItem.canPublish}}"
@@ -29,6 +29,17 @@
             bind:tap="openPublishPanel"
           >
             发布
+          </t-button>
+          <t-button
+            wx:if="{{hasTeamAssignmentAccess && detailItem.canAssignTeam}}"
+            disabled="{{isSavingVideo || isPublishingVideo || isAssigningTeam}}"
+            loading="{{isAssigningTeam}}"
+            icon="user"
+            size="medium"
+            theme="light"
+            bind:tap="openAssignmentPanel"
+          >
+            分配
           </t-button>
           <t-button
             wx:if="{{detailItem.canRemake}}"
@@ -184,9 +195,7 @@
           <text class="aihuman-list__summary-add-text">添加</text>
         </view>
       </view>
-      <view class="aihuman-list__summary-desc">
-        {{summaryDesc}}
-      </view>
+      <view class="aihuman-list__summary-desc"> {{summaryDesc}} </view>
     </view>
 
     <view wx:if="{{isLoading}}" class="aihuman-list__state">
@@ -197,7 +206,12 @@
     <view wx:elif="{{list.length}}" class="aihuman-list__items">
       <view wx:for="{{list}}" wx:key="id" class="aihuman-list__item" hover-class="aihuman-list__item--hover">
         <view class="aihuman-list__item-head">
-          <image wx:if="{{type === 'human' && item.coverUrl}}" class="aihuman-list__item-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+          <image
+            wx:if="{{type === 'human' && item.coverUrl}}"
+            class="aihuman-list__item-cover"
+            src="{{item.coverUrl}}"
+            mode="aspectFill"
+          />
           <view class="aihuman-list__item-main">
             <view class="aihuman-list__item-title">{{item.title}}</view>
             <view class="aihuman-list__item-tags">
@@ -228,11 +242,85 @@
 
     <view wx:else class="aihuman-list__empty">
       <view class="aihuman-list__empty-title">{{errorText || emptyText}}</view>
-      <view class="aihuman-list__empty-desc">
-        {{errorText ? '下拉页面可重新刷新列表' : emptyDesc}}
-      </view>
+      <view class="aihuman-list__empty-desc"> {{errorText ? '下拉页面可重新刷新列表' : emptyDesc}} </view>
     </view>
   </block>
+</view>
+
+<view wx:if="{{assignPanelVisible}}" class="aihuman-assign">
+  <view class="aihuman-assign__mask" catchtap="closeAssignmentPanel"></view>
+  <view class="aihuman-assign__sheet" catchtouchmove="noop">
+    <view class="aihuman-assign__handle"></view>
+    <view class="aihuman-assign__head">
+      <view>
+        <view class="aihuman-assign__title">分配到团队</view>
+        <view class="aihuman-assign__desc">{{pendingAssignmentTitle || '选择接收视频的团队主账号'}}</view>
+      </view>
+      <view class="aihuman-assign__close" catchtap="closeAssignmentPanel">
+        <t-icon name="close" size="36rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <view class="aihuman-assign__search">
+      <input
+        class="aihuman-assign__search-input"
+        value="{{assignmentKeyword}}"
+        confirm-type="search"
+        placeholder="搜索手机号、昵称或真实姓名"
+        bindinput="onAssignmentKeywordInput"
+        bindconfirm="searchAssignmentTeams"
+      />
+      <t-button size="small" theme="primary" disabled="{{isLoadingAssignmentTeams}}" bind:tap="searchAssignmentTeams">
+        搜索
+      </t-button>
+    </view>
+
+    <scroll-view scroll-y class="aihuman-assign__teams">
+      <view
+        wx:for="{{assignmentTeams}}"
+        wx:key="id"
+        class="aihuman-assign__team {{selectedAssignmentTeamPhone === item.teamPhone && selectedAssignmentMainUserId === item.mainUserId ? 'is-active' : ''}} {{item.assignable ? '' : 'is-disabled'}}"
+        data-index="{{index}}"
+        catchtap="selectAssignmentTeam"
+      >
+        
+        <view class="aihuman-assign__team-main">
+          <view class="aihuman-assign__team-name">{{item.team_name}}</view>
+          <view class="aihuman-assign__team-phone"> 主账号 ID {{item.mainUserId}}</view>
+        </view>
+        <view class="aihuman-assign__team-side">
+          <view class="aihuman-assign__team-benefit">权益 {{item.videoBenefit}}</view>
+          <view class="aihuman-assign__team-status">{{item.statusText}}</view>
+        </view>
+        <t-icon
+          wx:if="{{selectedAssignmentTeamPhone === item.teamPhone && selectedAssignmentMainUserId === item.mainUserId}}"
+          name="check-circle-filled"
+          size="34rpx"
+          color="#12d6ad"
+        />
+      </view>
+      <view wx:if="{{isLoadingAssignmentTeams}}" class="aihuman-assign__empty">正在加载团队...</view>
+      <view wx:elif="{{!assignmentTeams.length}}" class="aihuman-assign__empty">暂无符合条件的团队</view>
+    </scroll-view>
+
+    <view class="aihuman-assign__notice"> 分配成功后，视频会归属目标团队，且目标团队视频权益减少 1。 </view>
+
+    <view class="aihuman-assign__actions">
+      <t-button size="large" theme="light" block disabled="{{isAssigningTeam}}" bind:tap="closeAssignmentPanel">
+        取消
+      </t-button>
+      <t-button
+        size="large"
+        theme="primary"
+        block
+        loading="{{isAssigningTeam}}"
+        disabled="{{!selectedAssignmentTeamPhone || !selectedAssignmentMainUserId || isAssigningTeam || isLoadingAssignmentTeams}}"
+        bind:tap="assignDetailVideo"
+      >
+        确认分配
+      </t-button>
+    </view>
+  </view>
 </view>
 
 <view wx:if="{{editPanelVisible}}" class="aihuman-edit">

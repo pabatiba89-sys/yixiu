@@ -1,18 +1,7 @@
-<t-navbar title="设置" left-arrow />
+<t-navbar title="设置" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="setting">
   <view class="setting__panel">
-    <button class="setting__item setting__item--button" open-type="contact">
-      <view class="setting__icon">
-        <t-icon name="service" size="34rpx" color="#00a884" />
-      </view>
-      <view class="setting__content">
-        <view class="setting__title">联系客服</view>
-        <view class="setting__desc">问题反馈与人工协助</view>
-      </view>
-      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
-    </button>
-
     <view class="setting__item" bind:tap="openUserAgreement">
       <view class="setting__icon">
         <t-icon name="file" size="34rpx" color="#51646b" />

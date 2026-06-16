@@ -10,6 +10,7 @@ const AUTH_REQUIRED_PREFIXES = [
   '/api/user/info',
   '/api/user/update',
   '/api/user/bind_phone_by_code',
+  '/api/user/subscribe-message/config',
   '/api/file',
   '/api/qiniu',
   '/api/plan',

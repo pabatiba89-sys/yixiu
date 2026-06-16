@@ -12,6 +12,8 @@ const COMMON_VOICE_LIST_URL = '/api/ai-voice/common-list';
 const VOICE_UPDATE_URL = '/api/ai-voice/update';
 const VIDEO_LIST_URL = '/api/video/production/list';
 const VIDEO_DETAIL_URL = '/api/video-mix/detail';
+const VIDEO_ASSIGN_TEAM_URL = '/api/video/production/assign-team';
+const VIDEO_TEAM_LIST_URL = '/api/video/production/teams';
 const VIDEO_AUTOPUBLISH_URL = '/api/team-notion/publish-video';
 const PUBLISH_ACCOUNT_URL = '/api/team-notion/publish-account';
 const FILE_UPLOAD_URL = buildApiUrl('/api/file/upload');
@@ -23,6 +25,9 @@ const VIDEO_EXTENSIONS = ['mp4', 'mov', 'm4v', '3gp'];
 const DOWNLOAD_TIMEOUT = 180000;
 const UPLOAD_TIMEOUT = 180000;
 const DEFAULT_PUBLISH_DELAY_MINUTES = 5;
+const ASSIGNMENT_ADMIN_USER_ID = '1';
+const ASSIGNMENT_ADMIN_TEAM_PHONE = '15921964590';
+const ASSIGNMENT_TEAM_PAGE_SIZE = 50;
 const TASK_STATUS_PENDING = 'pending';
 const TASK_STATUS_PROCESSING = 'processing';
 const TASK_STATUS_SUCCEEDED = 'succeeded';
@@ -196,6 +201,15 @@ const getPhoneNumber = (data = {}) => {
     )
   );
 };
+
+const getUserId = (data = {}) => {
+  const user = getUserData(data);
+
+  return pickText(data.id, data.userId, data.user_id, data.uid, user.id, user.userId, user.user_id, user.uid);
+};
+
+const hasTeamAssignmentAccess = (data = {}) =>
+  getUserId(data) === ASSIGNMENT_ADMIN_USER_ID && getPhoneNumber(data) === ASSIGNMENT_ADMIN_TEAM_PHONE;
 
 const CREATOR_OBJECT_KEYS = [
   'creator_user',
@@ -498,7 +512,7 @@ const getHumanName = (item = {}) =>
       item.notion_name ||
       item.douyinName ||
       item.douyin_name ||
-    item.humanName ||
+      item.humanName ||
       item.human_name ||
       item.aiHumanName ||
       item.ai_human_name ||
@@ -520,23 +534,24 @@ const normalizePublishAccounts = (items = []) => {
 
     seen[name] = true;
     accounts.push({
-      id: getText(
-        item &&
-          (item.publishAccountId ||
-            item.publish_account_id ||
-            item.accountId ||
-            item.account_id ||
-            item.userId ||
-            item.user_id ||
-            item.openId ||
-            item.open_id ||
-            item.aiHumanId ||
-            item.ai_human_id ||
-            item.humanId ||
-            item.human_id ||
-            item.virtualmanId ||
-            item.id),
-      ) || `publish-account-${index}`,
+      id:
+        getText(
+          item &&
+            (item.publishAccountId ||
+              item.publish_account_id ||
+              item.accountId ||
+              item.account_id ||
+              item.userId ||
+              item.user_id ||
+              item.openId ||
+              item.open_id ||
+              item.aiHumanId ||
+              item.ai_human_id ||
+              item.humanId ||
+              item.human_id ||
+              item.virtualmanId ||
+              item.id),
+        ) || `publish-account-${index}`,
       name,
       shortName: name.slice(0, 1),
     });
@@ -547,8 +562,24 @@ const normalizePublishAccounts = (items = []) => {
 
 const getErrorMessage = (err, fallback) => {
   const data = err && err.data ? err.data : {};
+  const payload = data && data.data && typeof data.data === 'object' ? data.data : data;
+  const { detail } = payload;
 
-  return data.message || data.msg || (err && err.message) || (err && err.errMsg) || fallback;
+  if (Array.isArray(detail) && detail.length) {
+    const [firstDetail] = detail;
+
+    return firstDetail.msg || firstDetail.message || fallback;
+  }
+
+  return (
+    payload.message ||
+    payload.msg ||
+    payload.error ||
+    (typeof detail === 'string' ? detail : '') ||
+    (err && err.message) ||
+    (err && err.errMsg) ||
+    fallback
+  );
 };
 
 const getSaveVideoErrorMessage = (data = {}, fallback = '保存视频失败') => {
@@ -601,6 +632,9 @@ const getApiList = (response = {}) => {
   if (Array.isArray(payload.voices)) return payload.voices;
   if (Array.isArray(payload.videos)) return payload.videos;
   if (Array.isArray(payload.video_productions)) return payload.video_productions;
+  if (Array.isArray(payload.teams)) return payload.teams;
+  if (Array.isArray(payload.team_list)) return payload.team_list;
+  if (Array.isArray(payload.teamList)) return payload.teamList;
   if (Array.isArray(payload.data)) return payload.data;
 
   return [];
@@ -610,7 +644,13 @@ const getNextSid = (response = {}) => {
   const payload = getListPayload(response);
 
   return getText(
-    payload.sid || payload.next_sid || payload.nextSid || payload.next_cursor || payload.nextCursor || payload.start_cursor || payload.startCursor,
+    payload.sid ||
+      payload.next_sid ||
+      payload.nextSid ||
+      payload.next_cursor ||
+      payload.nextCursor ||
+      payload.start_cursor ||
+      payload.startCursor,
   );
 };
 
@@ -973,8 +1013,7 @@ const mapHumanItem = (item, index, config = PAGE_CONFIG.human) => {
           human.human_name ||
           human.virtualmanName ||
           human.virtualman_name,
-      ) ||
-      config.itemTitle,
+      ) || config.itemTitle,
     typeName: config.itemType,
     status: getStatusText(status),
     statusRaw: getText(status),
@@ -1075,6 +1114,7 @@ const mapVideoItem = (item, index) => {
   const canContinueDraft = isVideoDraftRecord(video, item, status);
   const displayStatus = canContinueDraft ? TASK_STATUS_DRAFT : status;
   const canPublish = isVideoGeneratedStatus(displayStatus);
+  const canAssignTeam = canPublish && Boolean(videoUrl) && Boolean(publishId);
   const canRemake = isVideoFailedStatus(displayStatus);
   const failureReason = canRemake ? getFailureReason(video) || getFailureReason(item) || '暂无失败原因' : '';
   const creatorInfo = getCreatorInfo(video, item);
@@ -1090,6 +1130,7 @@ const mapVideoItem = (item, index) => {
     statusRaw: getText(displayStatus),
     failureReason,
     canPublish,
+    canAssignTeam,
     canRemake,
     canContinueDraft,
     taskId,
@@ -1109,6 +1150,94 @@ const mapVideoItem = (item, index) => {
     ...creatorInfo,
     raw: video,
   };
+};
+
+const normalizeAssignableFlag = (value, fallback = false) => {
+  if (value === true || value === 1) return true;
+  if (value === false || value === 0) return false;
+
+  const text = getText(value).toLowerCase();
+
+  if (['1', 'true', 'yes', 'y', 'assignable', '可分配'].indexOf(text) > -1) return true;
+  if (['0', 'false', 'no', 'n', 'disabled', 'unassignable', '不可分配'].indexOf(text) > -1) return false;
+
+  return fallback;
+};
+
+const normalizeAssignmentTeam = (item = {}, index = 0) => {
+  const teamPhone = pickText(
+    item.teamPhone,
+    item.team_phone,
+    item.phoneNumber,
+    item.phone_number,
+    item.mobile,
+    item.phone,
+  );
+  const mainUser = item.mainUser || item.main_user || item.owner || item.user || {};
+  const mainUserId = pickText(
+    item.mainUserId,
+    item.main_user_id,
+    item.ownerId,
+    item.owner_id,
+    item.userId,
+    item.user_id,
+    mainUser.id,
+    mainUser.userId,
+    mainUser.user_id,
+  );
+  const mainUserName = pickText(
+    item.mainUserName,
+    item.main_user_name,
+    item.mainAccount,
+    item.main_account,
+    item.nickname,
+    item.nickName,
+    item.realName,
+    item.real_name,
+    item.name,
+    mainUser.nickname,
+    mainUser.nickName,
+    mainUser.realName,
+    mainUser.real_name,
+    mainUser.name,
+  );
+  const teamName = pickText(item.teamName, item.team_name, item.teamTitle, item.team_title, mainUserName);
+  const videoBenefit = Number(
+    pickText(
+      item.videoBenefit,
+      item.video_benefit,
+      item.videoRemaining,
+      item.video_remaining,
+      item.videoQuota,
+      item.video_quota,
+      item.remaining,
+      item.balance,
+    ),
+  );
+  const hasVideoBenefit = Number.isFinite(videoBenefit);
+  const assignable = normalizeAssignableFlag(
+    item.assignable !== undefined ? item.assignable : item.isAssignable || item.is_assignable,
+    hasVideoBenefit ? videoBenefit > 0 : false,
+  );
+
+  return {
+    id: `${teamPhone || 'team'}-${mainUserId || index}`,
+    teamPhone,
+    mainUserId,
+    mainUserName: mainUserName || (mainUserId ? `主账号 ID：${mainUserId}` : '未命名主账号'),
+    team_name: teamName || mainUserName || '未命名团队',
+    shortName: (mainUserName || '团').slice(0, 1),
+    videoBenefit: hasVideoBenefit ? videoBenefit : 0,
+    assignable,
+    statusText: assignable ? '可分配' : '不可分配',
+  };
+};
+
+const normalizeIdentifierValue = (value) => {
+  const text = getText(value);
+
+  if (/^\d+$/.test(text) && Number.isSafeInteger(Number(text))) return Number(text);
+  return text;
 };
 
 Page({
@@ -1138,6 +1267,17 @@ Page({
     publishTime: '',
     pendingPublishVideoId: '',
     pendingPublishTitle: '',
+    hasTeamAssignmentAccess: false,
+    assignPanelVisible: false,
+    isLoadingAssignmentTeams: false,
+    isAssigningTeam: false,
+    assignmentTeams: [],
+    assignmentKeyword: '',
+    selectedAssignmentTeamPhone: '',
+    selectedAssignmentMainUserId: '',
+    selectedAssignmentTeamName: '',
+    pendingAssignmentVideoId: '',
+    pendingAssignmentTitle: '',
     editPanelVisible: false,
     editType: '',
     editItem: null,
@@ -1153,7 +1293,9 @@ Page({
     if (!requireLogin()) return;
 
     const type = PAGE_CONFIG[options.type] ? options.type : 'human';
-    const isCommon = type !== 'video' && ['common', 'public', '1', 'true'].indexOf(getText(options.source || options.scope || options.common)) > -1;
+    const isCommon =
+      type !== 'video' &&
+      ['common', 'public', '1', 'true'].indexOf(getText(options.source || options.scope || options.common)) > -1;
     const config = isCommon ? COMMON_PAGE_CONFIG[type] : PAGE_CONFIG[type];
     let summaryDesc = type === 'human' ? '可编辑形象名称和封面' : '可编辑声音名称和语速';
 
@@ -1171,7 +1313,9 @@ Page({
       createUrl: config.createUrl,
       mode: 'list',
       detailItem: null,
+      hasTeamAssignmentAccess: hasTeamAssignmentAccess(wx.getStorageSync('user_info') || {}),
     });
+    if (type === 'video') this.refreshTeamAssignmentAccess();
   },
 
   onShow() {
@@ -1217,6 +1361,31 @@ Page({
       return teamPhone;
     } catch (err) {
       return '';
+    }
+  },
+
+  async refreshTeamAssignmentAccess() {
+    try {
+      const response = await request(USER_INFO_URL, 'GET');
+      const info = getListPayload(response);
+      const localInfo = wx.getStorageSync('user_info') || {};
+      const userInfo = {
+        ...localInfo,
+        ...(info && typeof info === 'object' && !Array.isArray(info) ? info : {}),
+        user: {
+          ...getUserData(localInfo),
+          ...getUserData(info),
+        },
+      };
+
+      wx.setStorageSync('user_info', userInfo);
+      this.setData({
+        hasTeamAssignmentAccess: hasTeamAssignmentAccess(userInfo),
+      });
+    } catch (err) {
+      this.setData({
+        hasTeamAssignmentAccess: hasTeamAssignmentAccess(wx.getStorageSync('user_info') || {}),
+      });
     }
   },
 
@@ -1293,7 +1462,11 @@ Page({
     });
 
     try {
-      const response = await request(this.data.isCommon ? COMMON_VOICE_LIST_URL : VOICE_LIST_URL, 'GET', await this.buildListParams());
+      const response = await request(
+        this.data.isCommon ? COMMON_VOICE_LIST_URL : VOICE_LIST_URL,
+        'GET',
+        await this.buildListParams(),
+      );
       const list = getApiList(response).map(this.data.isCommon ? mapCommonVoiceItem : mapVoiceItem);
 
       this.setData({
@@ -1633,7 +1806,10 @@ Page({
 
     if (!item) return;
 
-    if (item.canContinueDraft || isVideoDraftRecord(item.raw || item, item, item.statusRaw || item.statusText || item.status)) {
+    if (
+      item.canContinueDraft ||
+      isVideoDraftRecord(item.raw || item, item, item.statusRaw || item.statusText || item.status)
+    ) {
       this.continueVideoDraft(item);
       return;
     }
@@ -1968,11 +2144,186 @@ Page({
     this.loadPublishAccounts();
   },
 
+  async openAssignmentPanel() {
+    if (this.data.isSavingVideo || this.data.isPublishingVideo || this.data.isAssigningTeam) return;
+    if (!this.data.hasTeamAssignmentAccess) {
+      this.showToast('当前账号没有分配权限');
+      return;
+    }
+
+    const item = this.data.detailItem || {};
+    const videoId = getText(item.publishId || item.id || item.taskId);
+
+    if (!item.canAssignTeam || !item.videoUrl) {
+      this.showToast('仅已完成的视频可以分配');
+      return;
+    }
+    if (!videoId) {
+      this.showToast('视频 ID 不存在');
+      return;
+    }
+
+    this.setData({
+      assignPanelVisible: true,
+      assignmentTeams: [],
+      assignmentKeyword: '',
+      selectedAssignmentTeamPhone: '',
+      selectedAssignmentMainUserId: '',
+      selectedAssignmentTeamName: '',
+      pendingAssignmentVideoId: videoId,
+      pendingAssignmentTitle: getText(item.title),
+    });
+    await this.loadAssignmentTeams();
+  },
+
+  closeAssignmentPanel() {
+    if (this.data.isAssigningTeam) return;
+
+    this.setData({
+      assignPanelVisible: false,
+    });
+  },
+
+  onAssignmentKeywordInput(e) {
+    this.setData({
+      assignmentKeyword: getText(e.detail.value),
+    });
+  },
+
+  searchAssignmentTeams() {
+    this.loadAssignmentTeams();
+  },
+
+  async loadAssignmentTeams() {
+    if (!this.data.assignPanelVisible || this.data.isLoadingAssignmentTeams) return;
+
+    this.setData({
+      isLoadingAssignmentTeams: true,
+      assignmentTeams: [],
+      selectedAssignmentTeamPhone: '',
+      selectedAssignmentMainUserId: '',
+      selectedAssignmentTeamName: '',
+    });
+
+    try {
+      const params = {
+        page: 1,
+        page_size: ASSIGNMENT_TEAM_PAGE_SIZE,
+      };
+      const keyword = getText(this.data.assignmentKeyword);
+
+      if (keyword) params.keyword = keyword;
+
+      const response = await request(VIDEO_TEAM_LIST_URL, 'GET', params);
+      const teams = getApiList(response)
+        .map(normalizeAssignmentTeam)
+        .filter((item) => item.teamPhone && item.mainUserId);
+
+      if (!this.data.assignPanelVisible) return;
+
+      this.setData({
+        assignmentTeams: teams,
+        isLoadingAssignmentTeams: false,
+      });
+    } catch (err) {
+      if (!this.data.assignPanelVisible) return;
+
+      this.setData({
+        assignmentTeams: [],
+        isLoadingAssignmentTeams: false,
+      });
+      this.showToast(getErrorMessage(err, '团队列表加载失败'));
+    }
+  },
+
+  selectAssignmentTeam(e) {
+    const team = this.data.assignmentTeams[Number(e.currentTarget.dataset.index)];
+
+    if (!team) return;
+    if (!team.assignable) {
+      this.showToast('该团队当前不可分配');
+      return;
+    }
+
+    this.setData({
+      selectedAssignmentTeamPhone: team.teamPhone,
+      selectedAssignmentMainUserId: team.mainUserId,
+      selectedAssignmentTeamName: team.mainUserName,
+    });
+  },
+
+  confirmAssignmentAction(content) {
+    return new Promise((resolve) => {
+      wx.showModal({
+        title: '确认分配视频',
+        content,
+        confirmText: '确认分配',
+        confirmColor: '#00a884',
+        success: (res) => resolve(Boolean(res.confirm)),
+        fail: () => resolve(false),
+      });
+    });
+  },
+
+  async assignDetailVideo() {
+    if (this.data.isAssigningTeam) return;
+
+    const videoId = getText(this.data.pendingAssignmentVideoId);
+    const targetTeamPhone = getText(this.data.selectedAssignmentTeamPhone);
+    const targetMainUserId = getText(this.data.selectedAssignmentMainUserId);
+
+    if (!videoId) {
+      this.showToast('视频 ID 不存在');
+      return;
+    }
+    if (!targetTeamPhone || !targetMainUserId) {
+      this.showToast('请选择目标团队');
+      return;
+    }
+
+    const confirmed = await this.confirmAssignmentAction(
+      `将视频分配给${this.data.selectedAssignmentTeamName || targetTeamPhone}，目标团队视频权益将减少 1。`,
+    );
+
+    if (!confirmed) return;
+
+    this.setData({
+      isAssigningTeam: true,
+    });
+    wx.showLoading({
+      title: '分配中',
+    });
+
+    try {
+      await request(VIDEO_ASSIGN_TEAM_URL, 'POST', {
+        videoId: normalizeIdentifierValue(videoId),
+        targetTeamPhone,
+        targetMainUserId: normalizeIdentifierValue(targetMainUserId),
+      });
+      this.setData({
+        assignPanelVisible: false,
+        mode: 'list',
+        title: PAGE_CONFIG.video.title,
+        detailItem: null,
+      });
+      this.showToast('视频已分配');
+      await this.loadVideoList();
+    } catch (err) {
+      this.showToast(getErrorMessage(err, '视频分配失败'));
+    } finally {
+      wx.hideLoading();
+      this.setData({
+        isAssigningTeam: false,
+      });
+    }
+  },
+
   async loadPublishAccounts() {
     try {
       const response = await request(PUBLISH_ACCOUNT_URL, 'GET');
       const accounts = normalizePublishAccounts(getApiList(response));
-      const selectedAccount = accounts.find((item) => item.id === this.data.selectedPublishAccountId) || accounts[0] || {};
+      const selectedAccount =
+        accounts.find((item) => item.id === this.data.selectedPublishAccountId) || accounts[0] || {};
 
       if (!this.data.publishPanelVisible) return;
 

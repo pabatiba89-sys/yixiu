@@ -58,9 +58,13 @@ const formatAvatarUrl = (url) => {
 };
 
 const getUserData = (data = {}) => data.user || data.user_info || data.userInfo || data.profile || data;
+const getPhoneInfoData = (data = {}) =>
+  data.phone_info || data.phoneInfo || data.phone_data || data.phoneData || data.phone_number_info || {};
 
 const getPhoneNumber = (data = {}) => {
   const user = getUserData(data);
+  const phoneInfo = getPhoneInfoData(data);
+  const userPhoneInfo = getPhoneInfoData(user);
 
   return (
     getText(
@@ -69,7 +73,13 @@ const getPhoneNumber = (data = {}) => {
         data.mobile ||
         data.phone ||
         data.purePhoneNumber ||
-        data.pure_phone_number,
+        data.pure_phone_number ||
+        phoneInfo.phoneNumber ||
+        phoneInfo.phone_number ||
+        phoneInfo.mobile ||
+        phoneInfo.phone ||
+        phoneInfo.purePhoneNumber ||
+        phoneInfo.pure_phone_number,
     ) ||
     getText(
       user.phoneNumber ||
@@ -77,54 +87,18 @@ const getPhoneNumber = (data = {}) => {
         user.mobile ||
         user.phone ||
         user.purePhoneNumber ||
-        user.pure_phone_number,
+        user.pure_phone_number ||
+        userPhoneInfo.phoneNumber ||
+        userPhoneInfo.phone_number ||
+        userPhoneInfo.mobile ||
+        userPhoneInfo.phone ||
+        userPhoneInfo.purePhoneNumber ||
+        userPhoneInfo.pure_phone_number,
     )
   );
 };
 
 const getPhoneFromResponse = (response = {}) => getPhoneNumber(getPayload(response));
-const parseBooleanFlag = (value) => {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'number') return value === 1;
-
-  const text = getText(value).toLowerCase();
-
-  if (['true', '1', 'yes', 'y'].indexOf(text) > -1) return true;
-  if (['false', '0', 'no', 'n'].indexOf(text) > -1) return false;
-
-  return null;
-};
-
-const getPhoneBindFlag = (data = {}) => {
-  const user = data.user || data.user_info || data.userInfo || data.profile || {};
-  const flags = [
-    data.phoneBound,
-    data.phone_bound,
-    data.isPhoneBound,
-    data.is_phone_bound,
-    data.phoneAuthorized,
-    data.phone_authorized,
-    data.hasPhone,
-    user.phoneBound,
-    user.phone_bound,
-    user.isPhoneBound,
-    user.is_phone_bound,
-    user.phoneAuthorized,
-    user.phone_authorized,
-    user.hasPhone,
-  ];
-  let index = 0;
-
-  while (index < flags.length) {
-    const parsed = parseBooleanFlag(flags[index]);
-
-    if (parsed !== null) return parsed;
-    index += 1;
-  }
-
-  return null;
-};
 
 const getLoginToken = (data = {}) =>
   getText(data.token || data.access_token || data.accessToken || data.authorization || data.Authorization);
@@ -245,7 +219,7 @@ Page({
 
       wx.setStorageSync('access_token', token);
       const boundPhone = getPhoneFromResponse(res) || getPhoneNumber(user);
-      const phoneBound = Boolean(boundPhone || getPhoneBindFlag(user) || getPhoneBindFlag(loginData));
+      const phoneBound = Boolean(boundPhone);
       const avatarRes = await this.uploadAvatar(avatarUrl);
       const avatarData = avatarRes.data || avatarRes;
       const avatar = formatAvatarUrl(avatarData.avatar_url || avatarData.avatarUrl || avatarData.url || avatarUrl);

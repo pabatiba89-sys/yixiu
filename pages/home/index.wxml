@@ -4,7 +4,7 @@
   <view class="home__hero">
     <view class="home__hero-copy">
       <view class="home__hero-title">亿秀 AI 视频工作台</view>
-      <view class="home__hero-subtitle">热点点一下，爆款文案就生成，选择数字人，素材和模板自动就位，下一条视频就有了。</view>
+      <view class="home__hero-subtitle"></view>
     </view>
 
     <view
@@ -45,6 +45,40 @@
       </view>
     </view>
   </view>
+
+  <button
+    class="home__section home__trial home__trial-button"
+    hover-class="home__trial--hover"
+    open-type="{{trialContactOpenType}}"
+    session-from="{{trialContactSession}}"
+    show-message-card="{{true}}"
+    send-message-title="{{trialContactTitle}}"
+    send-message-path="{{trialContactPath}}"
+    send-message-img="{{trialContactImage}}"
+    bindtap="handleTrialApplyTap"
+    bindgetphonenumber="onTrialGetPhoneNumber"
+    bindcontact="onTrialContact"
+  >
+    <view class="home__trial-head">
+      <view>
+        <view class="home__trial-title">免费领取 体验权益</view>
+      </view>
+      <view class="home__trial-action">
+        <text>{{trialPrimaryText}}</text>
+        <t-icon name="chevron-right" size="28rpx" color="#ffffff" />
+      </view>
+    </view>
+    <view class="home__trial-benefits">
+      <view wx:for="{{trialBenefits}}" wx:key="title" class="home__trial-benefit">
+        <view class="home__trial-image-wrap">
+          <image class="home__trial-image" src="{{item.image}}" mode="aspectFill" />
+        </view>
+        <view class="home__trial-copy">
+          <view class="home__trial-name">{{item.title}}</view>
+        </view>
+      </view>
+    </view>
+  </button>
 
   <view class="home__section home__brand">
     <view class="home__section-head">

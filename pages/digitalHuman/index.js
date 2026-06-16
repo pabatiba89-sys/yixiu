@@ -2,6 +2,7 @@ import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
+import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
 const MAX_VIDEO_DURATION = 120;
 const HUMAN_TRAIN_URL = '/api/aihuman/train';
@@ -146,6 +147,10 @@ Page({
   onLoad() {
     if (!requireLogin()) return;
 
+    preloadSubscribeMessageTemplates({
+      type: 'digitalHuman',
+      title: '数字人制作',
+    });
     this.ensureHumanQuota();
   },
 
@@ -294,6 +299,7 @@ Page({
 
   async submitTraining() {
     if (!this.validateForm() || this.data.isSubmitting) return;
+    await this.requestMessageSubscribe();
     if (!(await this.ensureHumanQuota())) return;
 
     this.setData({
@@ -343,6 +349,13 @@ Page({
       });
       this.showToast(err.message || '提交训练失败');
     }
+  },
+
+  async requestMessageSubscribe() {
+    await requestSubscribeMessageOnce({
+      type: 'digitalHuman',
+      title: '数字人制作',
+    });
   },
 
   submitHumanTraining({ name, videoUrl, authorizationVideoUrl, authorizationText }) {

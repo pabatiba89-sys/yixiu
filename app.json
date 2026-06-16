@@ -3,21 +3,7 @@
     "pages/home/index",
     "pages/hotTracking/index",
     "pages/message/index",
-    "pages/my/index",
-    "pages/digitalHuman/index",
-    "pages/aihumanList/index",
-    "pages/imageGeneration/index",
-    "pages/imageGenerationCreate/index",
-    "pages/imageDigitalHuman/index",
-    "pages/videoChat/index",
-    "pages/aihumanCreate/index",
-    "pages/videoPackaging/index",
-    "pages/coverPackaging/index",
-    "pages/packageSetting/index",
-    "pages/materialManagement/index",
-    "pages/mixVideoProduction/index",
-    "pages/mixVideoSelect/index",
-    "pages/planPurchase/index"
+    "pages/my/index"
   ],
   "usingComponents": {
     "t-toast": "tdesign-miniprogram/toast/toast"
@@ -32,6 +18,111 @@
     {
       "root": "pages/chat",
       "name": "chat",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/instructionSetEditor",
+      "name": "instructionSetEditor",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/digitalHuman",
+      "name": "digitalHuman",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/aihumanList",
+      "name": "aihumanList",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/imageGeneration",
+      "name": "imageGeneration",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/imageGenerationCreate",
+      "name": "imageGenerationCreate",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/imageDigitalHuman",
+      "name": "imageDigitalHuman",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/videoChat",
+      "name": "videoChat",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/aihumanCreate",
+      "name": "aihumanCreate",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/videoPackaging",
+      "name": "videoPackaging",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/coverPackaging",
+      "name": "coverPackaging",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/packageSetting",
+      "name": "packageSetting",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/materialManagement",
+      "name": "materialManagement",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/mixVideoProduction",
+      "name": "mixVideoProduction",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/mixVideoSelect",
+      "name": "mixVideoSelect",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/planPurchase",
+      "name": "planPurchase",
       "pages": [
         "index"
       ]

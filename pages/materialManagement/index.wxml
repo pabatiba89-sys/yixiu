@@ -1,4 +1,4 @@
-<t-navbar title="素材管理" left-arrow />
+<t-navbar title="素材管理" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="material-page">
   <view class="material-page__header">
@@ -116,12 +116,7 @@
           </view>
         </view>
         <view class="material-page__body">
-          <view class="material-page__item-head">
-            <view class="material-page__item-title">{{item.title}}</view>
-            <t-tag size="small" theme="{{item.type === 'video' ? 'primary' : 'success'}}" variant="light">
-              {{item.typeName}}
-            </t-tag>
-          </view>
+          <view class="material-page__item-title">{{item.title}}</view>
           <view class="material-page__meta">{{item.metaText || '暂无素材信息'}}</view>
         </view>
       </view>

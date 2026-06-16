@@ -2,6 +2,7 @@ import request, { redirectToLogin } from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
+import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
 const MIX_LIST_URL = '/api/video-mix/list';
 const MIX_DETAIL_URL = '/api/video-mix/detail';
@@ -1844,6 +1845,11 @@ Page({
     const isDirectCreate = getText(options.mode) === 'create';
     const productionType = source === 'videoManager' ? 'oral' : 'mix';
 
+    preloadSubscribeMessageTemplates({
+      type: productionType === 'oral' ? 'video' : 'mixVideo',
+      title: productionType === 'oral' ? '视频生成' : '混剪生成',
+    });
+
     this.showShareMenu();
 
     if (isDirectCreate) {
@@ -2965,6 +2971,10 @@ Page({
 
     if (!this.validateForm({ isDraft }) || this.data.isSubmitting || this.data.isSavingDraft) return;
 
+    if (!isDraft) {
+      await this.requestMessageSubscribe();
+    }
+
     const loadingKey = isDraft ? 'isSavingDraft' : 'isSubmitting';
 
     this.setData({
@@ -3039,6 +3049,13 @@ Page({
         [loadingKey]: false,
       });
     }
+  },
+
+  async requestMessageSubscribe() {
+    await requestSubscribeMessageOnce({
+      type: this.data.productionType === 'oral' ? 'video' : 'mixVideo',
+      title: this.data.productionType === 'oral' ? '视频生成' : '混剪生成',
+    });
   },
 
   mergeSubmitMaterials(materials = []) {

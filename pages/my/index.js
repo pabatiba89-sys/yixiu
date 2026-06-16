@@ -5,11 +5,41 @@ import { requireLogin } from '~/utils/auth';
 
 const USER_INFO_URL = '/api/user/info';
 const BIND_PHONE_URL = '/api/user/bind_phone_by_code';
+const PHONE_REFRESH_RETRY_DELAYS = [0, 500, 1200, 2500];
 
 const getText = (value) => {
   if (value === null || value === undefined) return '';
 
   return `${value}`.trim();
+};
+
+const wait = (duration = 0) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, duration);
+  });
+
+const wxLogin = () =>
+  new Promise((resolve, reject) => {
+    wx.login({
+      success: ({ code }) => {
+        if (code) {
+          resolve(code);
+        } else {
+          reject(new Error('登录凭证获取失败'));
+        }
+      },
+      fail: reject,
+    });
+  });
+
+const getMiniProgramInfo = () => {
+  try {
+    const accountInfo = wx.getAccountInfoSync ? wx.getAccountInfoSync() : {};
+
+    return accountInfo.miniProgram || {};
+  } catch (err) {
+    return {};
+  }
 };
 
 const getPayload = (response = {}) => {
@@ -43,9 +73,13 @@ const formatAvatarUrl = (url) => {
 };
 
 const getUserData = (data = {}) => data.user || data.user_info || data.userInfo || data.profile || data;
+const getPhoneInfoData = (data = {}) =>
+  data.phone_info || data.phoneInfo || data.phone_data || data.phoneData || data.phone_number_info || {};
 
 const getPhoneNumber = (data = {}) => {
   const user = getUserData(data);
+  const phoneInfo = getPhoneInfoData(data);
+  const userPhoneInfo = getPhoneInfoData(user);
 
   return (
     getText(
@@ -54,7 +88,13 @@ const getPhoneNumber = (data = {}) => {
         data.mobile ||
         data.phone ||
         data.purePhoneNumber ||
-        data.pure_phone_number,
+        data.pure_phone_number ||
+        phoneInfo.phoneNumber ||
+        phoneInfo.phone_number ||
+        phoneInfo.mobile ||
+        phoneInfo.phone ||
+        phoneInfo.purePhoneNumber ||
+        phoneInfo.pure_phone_number,
     ) ||
     getText(
       user.phoneNumber ||
@@ -62,57 +102,20 @@ const getPhoneNumber = (data = {}) => {
         user.mobile ||
         user.phone ||
         user.purePhoneNumber ||
-        user.pure_phone_number,
+        user.pure_phone_number ||
+        userPhoneInfo.phoneNumber ||
+        userPhoneInfo.phone_number ||
+        userPhoneInfo.mobile ||
+        userPhoneInfo.phone ||
+        userPhoneInfo.purePhoneNumber ||
+        userPhoneInfo.pure_phone_number,
     )
   );
 };
 
 const getUserPlan = (data = {}) => data.user_plan || data.userPlan || data.plan || null;
 
-const parseBooleanFlag = (value) => {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'number') return value === 1;
-
-  const text = getText(value).toLowerCase();
-
-  if (['true', '1', 'yes', 'y'].indexOf(text) > -1) return true;
-  if (['false', '0', 'no', 'n'].indexOf(text) > -1) return false;
-
-  return null;
-};
-
-const getPhoneBoundFlag = (data = {}) => {
-  const user = getUserData(data);
-  const flags = [
-    data.phoneBound,
-    data.phone_bound,
-    data.isPhoneBound,
-    data.is_phone_bound,
-    data.phoneAuthorized,
-    data.phone_authorized,
-    data.hasPhone,
-    user.phoneBound,
-    user.phone_bound,
-    user.isPhoneBound,
-    user.is_phone_bound,
-    user.phoneAuthorized,
-    user.phone_authorized,
-    user.hasPhone,
-  ];
-  let index = 0;
-
-  while (index < flags.length) {
-    const parsed = parseBooleanFlag(flags[index]);
-
-    if (parsed !== null) return parsed;
-    index += 1;
-  }
-
-  return null;
-};
-
-const isPhoneBound = (info = {}) => Boolean(getPhoneNumber(getUserData(info)) || getPhoneNumber(info) || getPhoneBoundFlag(info));
+const isPhoneBound = (info = {}) => Boolean(getPhoneNumber(getUserData(info)) || getPhoneNumber(info));
 
 const EMPTY_PLAN = {
   ai_human_remaining: 0,
@@ -175,16 +178,33 @@ const isPhoneAuthSuccess = (detail = {}) => {
   return errMsg.indexOf('ok') > -1 && Boolean(detail.code || detail.encryptedData || detail.cloudID);
 };
 
-const buildPhoneBindPayload = (detail = {}) => ({
-  code: getText(detail.code),
-  phone_code: getText(detail.code),
-  phoneCode: getText(detail.code),
-  encryptedData: getText(detail.encryptedData),
-  encrypted_data: getText(detail.encryptedData),
-  iv: getText(detail.iv),
-  cloudID: getText(detail.cloudID),
-  cloud_id: getText(detail.cloudID),
-});
+const buildPhoneBindPayload = (detail = {}, options = {}) => {
+  const miniProgram = getMiniProgramInfo();
+  const phoneCode = getText(detail.code);
+  const loginCode = getText(options.loginCode);
+  const encryptedData = getText(detail.encryptedData);
+  const iv = getText(detail.iv);
+  const cloudID = getText(detail.cloudID);
+
+  return {
+    code: phoneCode,
+    phone_code: phoneCode,
+    phoneCode,
+    encryptedData,
+    encrypted_data: encryptedData,
+    iv,
+    cloudID,
+    cloud_id: cloudID,
+    login_code: loginCode,
+    loginCode,
+    js_code: loginCode,
+    wx_login_code: loginCode,
+    appid: getText(miniProgram.appId),
+    app_id: getText(miniProgram.appId),
+    env_version: getText(miniProgram.envVersion),
+    envVersion: getText(miniProgram.envVersion),
+  };
+};
 
 const getErrorMessage = (err, fallback) => {
   const response = err || {};
@@ -211,13 +231,9 @@ const getPhoneBindResult = (response = {}) => {
   const responseData = response.data || response;
   const payload = getPayload(response);
   const phone = getPhoneNumber(payload) || getPhoneNumber(responseData);
-  const payloadBoundFlag = getPhoneBoundFlag(payload);
-  const responseBoundFlag = getPhoneBoundFlag(responseData);
-  const boundFlag = payloadBoundFlag !== null ? payloadBoundFlag : responseBoundFlag;
 
   return {
-    bound: Boolean(phone || boundFlag === true),
-    boundFlag,
+    bound: Boolean(phone),
     phone,
     payload,
     responseData,
@@ -354,7 +370,13 @@ Page({
     ],
 
     settingList: [
-      { name: '设置', desc: '客服与用户协议', icon: 'setting', type: 'setting', url: '/pages/setting/index' },
+      {
+        name: '设置',
+        desc: '用户协议与版本管理',
+        icon: 'setting',
+        type: 'setting',
+        url: '/pages/setting/index',
+      },
     ],
   },
 
@@ -389,10 +411,9 @@ Page({
 
     try {
       const info = await request(USER_INFO_URL).then((res) => getPayload(res) || {});
-      const phone = getPhoneNumber(info) || getPhoneNumber(localInfo);
-      const remotePhoneBound = getPhoneBoundFlag(info);
-      const localPhoneBound = getPhoneBoundFlag(localInfo);
-      const phoneBound = Boolean(phone || (remotePhoneBound === null ? localPhoneBound : remotePhoneBound));
+      const hasRemoteInfo = isPlainObject(info) && Object.keys(info).length > 0;
+      const phone = getPhoneNumber(info) || (hasRemoteInfo ? '' : getPhoneNumber(localInfo));
+      const phoneBound = Boolean(phone);
       const userInfo = normalizeUserInfo(
         {
           ...localInfo,
@@ -441,7 +462,13 @@ Page({
       return;
     }
     if (!isPhoneAuthSuccess(detail)) {
-      this.showToast('手机号未绑定，请重新绑定');
+      const errMsg = getText(detail.errMsg).toLowerCase();
+
+      if (errMsg.indexOf('cancel') > -1 || errMsg.indexOf('deny') > -1) {
+        this.showToast('已取消手机号授权');
+      } else {
+        this.showToast(getErrorMessage(detail, '手机号授权失败，请重新绑定'));
+      }
       return;
     }
     if (this.data.isBindingPhone) return;
@@ -487,7 +514,11 @@ Page({
       });
       this.showToast('手机号已绑定');
     } catch (err) {
-      this.showToast(getErrorMessage(err, '手机号绑定失败'));
+      const message = getErrorMessage(err, '手机号绑定失败');
+
+      wx.setStorageSync('pending_phone_bind', true);
+      wx.setStorageSync('pending_phone_bind_error', message);
+      this.showToast(message);
     } finally {
       this.setData({
         isBindingPhone: false,
@@ -495,16 +526,38 @@ Page({
     }
   },
 
+  refreshPhoneBindResult(index = 0, lastResult = null, lastError = null) {
+    const delay = PHONE_REFRESH_RETRY_DELAYS[index] || 0;
+    const isLastRetry = index >= PHONE_REFRESH_RETRY_DELAYS.length - 1;
+
+    return wait(delay)
+      .then(() => request(USER_INFO_URL, 'GET').then((response) => getPayload(response) || {}))
+      .then((userInfo) => {
+        const result = getPhoneBindResult(userInfo);
+
+        if (result.bound || isLastRetry) return result;
+        return this.refreshPhoneBindResult(index + 1, result, lastError);
+      })
+      .catch((err) => {
+        if (isLastRetry) {
+          if (lastResult) return lastResult;
+          throw lastError || err || new Error('手机号绑定未生效，请重新绑定');
+        }
+
+        return this.refreshPhoneBindResult(index + 1, lastResult, err);
+      });
+  },
+
   async bindPhone(detail) {
-    const res = await request(BIND_PHONE_URL, 'POST', buildPhoneBindPayload(detail));
+    const loginCode = await wxLogin().catch(() => '');
+    const res = await request(BIND_PHONE_URL, 'POST', buildPhoneBindPayload(detail, { loginCode }));
     let result = getPhoneBindResult(res);
 
     if (result.responseData.success === false || result.payload.success === false) {
       throw new Error(getErrorMessage(res, '手机号绑定失败'));
     }
     if (!result.bound) {
-      const userInfo = await request(USER_INFO_URL, 'GET').then((response) => getPayload(response) || {});
-      const refreshedResult = getPhoneBindResult(userInfo);
+      const refreshedResult = await this.refreshPhoneBindResult();
 
       if (!refreshedResult.bound) {
         throw new Error('手机号绑定未生效，请重新绑定');

@@ -1,4 +1,4 @@
-<t-navbar title="数据中心" left-arrow />
+<t-navbar title="数据中心" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 <view class="data-center">
   <view class="card first">
     <view class="card-header">

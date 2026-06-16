@@ -5,12 +5,13 @@
       <image class="login__logo" src="/static/icon_td.png" mode="aspectFit" />
       <view class="login__brand-name">亿秀流量</view>
     </view>
-    <view class="login__title">数字人创作工作台</view>
+    <view class="login__title">爆款AI视频 创作工作台</view>
     <view class="login__desc">登录后管理形象训练、声音训练和视频生成任务</view>
     <view class="login__tag-row">
-      <view class="login__tag">AI形象</view>
-      <view class="login__tag">声音训练</view>
-      <view class="login__tag">视频生成</view>
+      <view class="login__tag">视频数字人</view>
+      <view class="login__tag">图片数字人</view>
+      <view class="login__tag">克隆声音</view>
+      <view class="login__tag">高清AI视频</view>
     </view>
   </view>
 
@@ -21,9 +22,9 @@
         <button class="login__avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
           <image wx:if="{{avatarUrl}}" class="login__avatar" src="{{avatarUrl}}" mode="aspectFill" />
           <view wx:else class="login__avatar-placeholder">头像</view>
-        </button>
-        <view class="login__profile-text">
-          <view class="login__profile-title">头像</view>
+      </button>
+      <view class="login__profile-text" >
+          <view class="login__profile-title">授权微信头像</view>
           <view class="login__profile-note">
             <block wx:if="{{avatarUrl}}">已选择</block>
             <block wx:if="{{!avatarUrl}}">请选择头像</block>
@@ -36,7 +37,7 @@
         <t-input
           borderless
           clearable
-          placeholder="请输入昵称"
+          placeholder="请输入昵称或者授权微信昵称"
           type="nickname"
           value="{{nickname}}"
           bindchange="onNicknameChange"

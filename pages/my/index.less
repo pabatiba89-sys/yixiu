@@ -705,6 +705,19 @@ page {
     border-bottom: 1rpx solid rgba(255, 255, 255, 0.82);
   }
 
+  &__item--button {
+    width: 100%;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    line-height: normal;
+    text-align: left;
+
+    &::after {
+      border: 0;
+    }
+  }
+
   &__item--hover {
     opacity: 0.96;
     box-shadow:
@@ -726,6 +739,10 @@ page {
       0 10rpx 18rpx rgba(7, 42, 48, 0.08),
       inset 0 1rpx 0 rgba(255, 255, 255, 0.92);
     flex: 0 0 auto;
+  }
+
+  &__icon--service {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), @brand7-light), #ffffff;
   }
 
   &__content {

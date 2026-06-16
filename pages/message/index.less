@@ -144,6 +144,13 @@ page {
   text-align: center;
 }
 
+.agent-list__empty--inline {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 18rpx 4rpx 0;
+  padding: 42rpx 28rpx;
+}
+
 .agent-list__cell {
   position: relative;
   box-sizing: border-box;
@@ -169,6 +176,38 @@ page {
   opacity: 0;
   transform: translateY(16rpx) scale(0.96);
   animation: agent-cell-in 360ms cubic-bezier(0.2, 0.86, 0.2, 1) forwards;
+}
+
+.agent-list__cell--create {
+  border-style: dashed;
+  border-color: rgba(18, 214, 173, 0.48);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(221, 251, 244, 0.72)), #ffffff;
+}
+
+.agent-list__create-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76rpx;
+  height: 76rpx;
+  border: 2rpx dashed rgba(0, 168, 132, 0.46);
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 12rpx 22rpx rgba(7, 42, 48, 0.07),
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.96);
+}
+
+.agent-list__create-desc {
+  position: relative;
+  z-index: 1;
+  height: 30rpx;
+  margin-top: 10rpx;
+  color: #7c8d92;
+  font-size: 19rpx;
+  line-height: 30rpx;
 }
 
 .agent-list__cell:nth-child(3n) {
@@ -332,6 +371,22 @@ page {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 8rpx 18rpx rgba(18, 214, 173, 0.16);
+}
+
+.agent-list__cell-owned {
+  position: absolute;
+  top: 14rpx;
+  left: 14rpx;
+  z-index: 2;
+  height: 32rpx;
+  padding: 0 10rpx;
+  border-radius: 999rpx;
+  background: #ddfbf4;
+  color: #00a884;
+  font-size: 18rpx;
+  font-weight: 600;
+  line-height: 32rpx;
+  box-shadow: 0 8rpx 18rpx rgba(18, 214, 173, 0.12);
 }
 
 @keyframes agent-cell-in {

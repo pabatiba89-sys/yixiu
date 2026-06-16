@@ -157,5 +157,20 @@
       </view>
       <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
     </view>
+
+    <button
+      class="my-settings__item my-settings__item--button"
+      hover-class="my-settings__item--hover"
+      open-type="contact"
+    >
+      <view class="my-settings__icon my-settings__icon--service">
+        <t-icon name="service" size="32rpx" color="#00a884" />
+      </view>
+      <view class="my-settings__content">
+        <view class="my-settings__name">联系客服</view>
+        <view class="my-settings__desc">问题反馈与人工协助</view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+    </button>
   </view>
 </view>

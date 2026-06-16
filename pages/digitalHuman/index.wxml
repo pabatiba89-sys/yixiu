@@ -1,4 +1,4 @@
-<t-navbar title="训练数字人" left-arrow />
+<t-navbar title="训练数字人" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="digital-human">
   <view class="digital-human__header">

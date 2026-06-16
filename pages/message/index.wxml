@@ -17,11 +17,19 @@
     refresher-triggered="{{ loading }}"
     bindrefresherrefresh="getAgentList"
   >
-    <view wx:if="{{ !loading && !agentList.length }}" class="agent-list__empty">
-      {{ errorText || '暂无创作助手' }}
-    </view>
+    <view class="agent-list__content">
+      <view
+        class="agent-list__cell agent-list__cell--create"
+        hover-class="agent-list__cell--hover"
+        bind:tap="createInstructionSet"
+      >
+        <view class="agent-list__create-icon">
+          <t-icon name="add" size="46rpx" color="#00a884" />
+        </view>
+        <view class="agent-list__cell-name">创建指令集</view>
+        <view class="agent-list__create-desc">定制专属助手</view>
+      </view>
 
-    <view wx:else class="agent-list__content">
       <view
         wx:for="{{ agentList }}"
         wx:key="userId"
@@ -29,6 +37,7 @@
         style="animation-delay: {{ item.entranceDelay }}"
         hover-class="agent-list__cell--hover"
         bind:tap="toChat"
+        bindlongpress="editInstructionSet"
         data-user-id="{{ item.userId }}"
       >
         <view class="agent-list__cell-glow"></view>
@@ -50,9 +59,14 @@
         <view class="agent-list__cell-tags">
           <text wx:for="{{ item.tags }}" wx:for-item="tag" wx:key="*this" class="agent-list__cell-tag">{{ tag }}</text>
         </view>
+        <view wx:if="{{ item.isUserCreated }}" class="agent-list__cell-owned">自建</view>
         <view wx:if="{{ activeAgentId === item.userId }}" class="agent-list__cell-active">
           <t-icon name="check" size="22rpx" color="#00a884" />
         </view>
+      </view>
+
+      <view wx:if="{{ !loading && !agentList.length }}" class="agent-list__empty agent-list__empty--inline">
+        {{ errorText || '还没有其他创作助手，先创建自己的指令集吧' }}
       </view>
     </view>
   </scroll-view>

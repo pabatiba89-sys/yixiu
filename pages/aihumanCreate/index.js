@@ -3,6 +3,7 @@ import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
 import { getAuthVideoId, getAuthVideoLibrary, selectAuthVideo } from '~/utils/authVideo';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
+import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
 const MAX_VIDEO_DURATION = 120;
 const VIDEO_PICKER_MAX_DURATION = 60;
@@ -657,6 +658,10 @@ Page({
       title: config.title,
       desc: config.desc,
       videoTitle: config.videoTitle || '',
+    });
+    preloadSubscribeMessageTemplates({
+      type: type === 'human' ? 'digitalHuman' : type,
+      title: config.title,
     });
     this.initRecorder();
     if (type === 'video') {
@@ -2036,6 +2041,7 @@ Page({
 
   async submitCreate() {
     if (!this.validateForm() || this.data.isSubmitting) return;
+    await this.requestMessageSubscribe();
     if (!(await this.ensureResourceQuota(this.data.type))) return;
 
     this.setData({
@@ -2065,6 +2071,13 @@ Page({
         isSubmitting: false,
       });
     }
+  },
+
+  async requestMessageSubscribe() {
+    await requestSubscribeMessageOnce({
+      type: this.data.type === 'human' ? 'digitalHuman' : this.data.type,
+      title: this.data.title,
+    });
   },
 
   trainAsset() {

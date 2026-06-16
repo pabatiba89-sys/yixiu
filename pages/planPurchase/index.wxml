@@ -1,4 +1,4 @@
-<t-navbar title="套餐购买" left-arrow />
+<t-navbar title="套餐购买" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="plan-page">
   <view class="plan-page__header">

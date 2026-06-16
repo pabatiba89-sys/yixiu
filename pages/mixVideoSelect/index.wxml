@@ -1,4 +1,4 @@
-<t-navbar title="{{title}}" left-arrow />
+<t-navbar title="{{title}}" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="mix-select">
   <view class="mix-select__header">

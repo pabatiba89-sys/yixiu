@@ -3,6 +3,7 @@ import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
 import { getAuthVideoId, getAuthVideoLibrary, selectAuthVideo } from '~/utils/authVideo';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
+import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
 const IMAGE_TRAIN_URL = '/api/aihuman/image/train';
 const AUTH_VIDEO_URL = '/api/aihuman/auth-videos';
@@ -282,6 +283,10 @@ Page({
 
   async onLoad() {
     if (!requireLogin()) return;
+    preloadSubscribeMessageTemplates({
+      type: 'digitalHuman',
+      title: '数字人制作',
+    });
     this.loadSelectedImage();
     await this.loadSavedAuthVideo();
   },
@@ -692,6 +697,7 @@ Page({
 
   async submitTraining() {
     if (this.data.isSubmitting || !this.validateForm()) return;
+    await this.requestMessageSubscribe();
 
     this.setData({
       isSubmitting: true,
@@ -757,6 +763,13 @@ Page({
       });
       this.showToast(getErrorMessage(err, '提交图生数字人失败'));
     }
+  },
+
+  async requestMessageSubscribe() {
+    await requestSubscribeMessageOnce({
+      type: 'digitalHuman',
+      title: '数字人制作',
+    });
   },
 
   saveAuthVideo(authVideoUrl) {

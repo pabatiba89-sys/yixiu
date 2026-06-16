@@ -1,4 +1,5 @@
 const LOGIN_PAGE = '/pages/login/login';
+const HOME_PAGE = '/pages/home/index';
 const MY_PAGE = '/pages/my/index';
 const TAB_PAGES = ['/pages/home/index', '/pages/hotTracking/index', '/pages/message/index', '/pages/my/index'];
 
@@ -34,6 +35,30 @@ export const isLoginPage = (url = '') => getText(url).split('?')[0] === LOGIN_PA
 
 export const isTabPage = (url = '') => TAB_PAGES.indexOf(getText(url).split('?')[0]) > -1;
 
+const decodeText = (value) => {
+  const text = getText(value);
+
+  try {
+    return decodeURIComponent(text);
+  } catch (err) {
+    return text;
+  }
+};
+
+const normalizeUrl = (url = '') => {
+  const targetUrl = decodeText(url);
+
+  if (!targetUrl) return '';
+  return targetUrl.indexOf('/') === 0 ? targetUrl : `/${targetUrl}`;
+};
+
+const getCurrentPageOptions = () => {
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+  const currentPage = pages[pages.length - 1];
+
+  return (currentPage && currentPage.options) || {};
+};
+
 export const goToMyPage = () => {
   wx.switchTab({
     url: MY_PAGE,
@@ -42,6 +67,49 @@ export const goToMyPage = () => {
         url: MY_PAGE,
       });
     },
+  });
+};
+
+export const goToHomePage = () => {
+  wx.switchTab({
+    url: HOME_PAGE,
+    fail: () => {
+      wx.reLaunch({
+        url: HOME_PAGE,
+      });
+    },
+  });
+};
+
+export const navigateBackOrHome = ({ fallbackUrl = '' } = {}) => {
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+
+  if (pages.length > 1) {
+    wx.navigateBack({
+      fail: goToHomePage,
+    });
+    return;
+  }
+
+  const options = getCurrentPageOptions();
+  const targetUrl =
+    normalizeUrl(fallbackUrl) ||
+    normalizeUrl(options.backUrl) ||
+    normalizeUrl(options.fallbackUrl) ||
+    normalizeUrl(options.returnUrl) ||
+    HOME_PAGE;
+
+  if (isTabPage(targetUrl)) {
+    wx.switchTab({
+      url: targetUrl.split('?')[0],
+      fail: goToHomePage,
+    });
+    return;
+  }
+
+  wx.redirectTo({
+    url: targetUrl,
+    fail: goToHomePage,
   });
 };
 

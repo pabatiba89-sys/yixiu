@@ -1,6 +1,7 @@
 // pages/message/message.js
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
+import { setInstructionSetEditorSeed } from '~/utils/instructionSetEditorState';
 
 const app = getApp();
 const AGENT_LIST_URL = '/api/instruction_sets';
@@ -12,6 +13,29 @@ const LIST_PAGE_SIZE = 100;
 const DEFAULT_AGENT_AVATAR = '/static/chat/avatar-Kingdom.png';
 const TONE_CLASSES = ['tone-blue', 'tone-green', 'tone-amber', 'tone-purple', 'tone-coral'];
 const ICON_COLORS = ['#0aa86f', '#2f6b57', '#a46a13', '#596158', '#c44b45'];
+const OWNERSHIP_FLAG_KEYS = ['isMine', 'is_mine', 'isOwner', 'is_owner', 'isUserCreated', 'is_user_created'];
+const OWNER_ID_KEYS = [
+  'ownerId',
+  'owner_id',
+  'creatorId',
+  'creator_id',
+  'createdById',
+  'created_by_id',
+  'userId',
+  'user_id',
+  'authorId',
+  'author_id',
+];
+const PHONE_KEYS = [
+  'teamPhone',
+  'team_phone',
+  'phoneNumber',
+  'phone_number',
+  'mobile',
+  'phone',
+  'purePhoneNumber',
+  'pure_phone_number',
+];
 let currentUser = null; // 当前打开的聊天用户 { userId, eventChannel }
 
 function getText(value) {
@@ -38,6 +62,84 @@ function pickValue(...values) {
     index += 1;
   }
   return '';
+}
+
+function isTruthyFlag(value) {
+  if (value === true || value === 1) return true;
+  if (value === false || value === 0) return false;
+
+  return ['1', 'true', 'yes', 'y'].includes(getText(value).toLowerCase());
+}
+
+function getNestedUserInfo() {
+  const storedUser = wx.getStorageSync('user_info') || {};
+
+  return storedUser.user || storedUser.user_info || storedUser.profile || storedUser;
+}
+
+function getCurrentUserIds() {
+  const storedUser = wx.getStorageSync('user_info') || {};
+  const nestedUser = getNestedUserInfo();
+  const values = [
+    storedUser.id,
+    storedUser.userId,
+    storedUser.user_id,
+    storedUser.uid,
+    nestedUser.id,
+    nestedUser.userId,
+    nestedUser.user_id,
+    nestedUser.uid,
+  ];
+
+  return values.map((item) => getText(item)).filter(Boolean);
+}
+
+function getPhoneValues(data = {}) {
+  return PHONE_KEYS.map((key) => getText(data[key])).filter(Boolean);
+}
+
+function getCurrentUserPhones() {
+  const storedUser = wx.getStorageSync('user_info') || {};
+  const nestedUser = getNestedUserInfo();
+
+  return Array.from(new Set(getPhoneValues(storedUser).concat(getPhoneValues(nestedUser))));
+}
+
+function getOwnerId(agent = {}) {
+  let index = 0;
+
+  while (index < OWNER_ID_KEYS.length) {
+    const value = getText(agent[OWNER_ID_KEYS[index]]);
+    if (value) return value;
+    index += 1;
+  }
+
+  const owner = agent.owner || agent.creator || agent.createdBy || agent.created_by || agent.author || {};
+
+  return getText(owner.id || owner.userId || owner.user_id || owner.uid);
+}
+
+function getOwnerPhones(agent = {}) {
+  const owner = agent.owner || agent.creator || agent.createdBy || agent.created_by || agent.author || {};
+
+  return Array.from(new Set(getPhoneValues(agent).concat(getPhoneValues(owner))));
+}
+
+function isUserCreatedAgent(agent = {}) {
+  let index = 0;
+  while (index < OWNERSHIP_FLAG_KEYS.length) {
+    const key = OWNERSHIP_FLAG_KEYS[index];
+    if (Object.prototype.hasOwnProperty.call(agent, key)) return isTruthyFlag(agent[key]);
+    index += 1;
+  }
+
+  const ownerId = getOwnerId(agent);
+
+  if (ownerId && getCurrentUserIds().includes(ownerId)) return true;
+
+  const currentUserPhones = getCurrentUserPhones();
+
+  return getOwnerPhones(agent).some((phone) => currentUserPhones.includes(phone));
 }
 
 function getImageFieldText(value) {
@@ -180,6 +282,19 @@ function normalizeFeaturePoints(agent, fallbackTags) {
   return Array.from(new Set(points.concat(fallbackTags || []))).slice(0, 4);
 }
 
+function getInstructionText(agent = {}) {
+  return pickText(
+    agent.instructions,
+    agent.instruction,
+    agent.prompt,
+    agent.promptText,
+    agent.prompt_text,
+    agent.systemPrompt,
+    agent.system_prompt,
+    agent.content,
+  );
+}
+
 function mapAgentItem(item, index) {
   const agent = item || {};
   const instructionSetId = pickValue(
@@ -242,17 +357,21 @@ function mapAgentItem(item, index) {
     agent.headImg,
   );
   const iconUrl = normalizeOptionalImageUrl(imageUrl);
+  const isUserCreated = isUserCreatedAgent(agent);
 
   return {
     userId: String(instructionSetId || userId || `agent-${index}`),
     instructionSetId: String(instructionSetId || userId || `agent-${index}`),
     name,
+    editableTags: tags,
     tags: tags.length ? tags : ['创作助手'],
     desc: intro,
     featurePoints,
     toneClass: TONE_CLASSES[toneIndex],
     iconColor: ICON_COLORS[toneIndex],
     iconUrl,
+    instructions: getInstructionText(agent),
+    isUserCreated,
     entranceDelay: `${Math.min(index * 42, 360)}ms`,
     avatar: iconUrl || normalizeImageUrl(imageUrl),
     messages: [
@@ -337,6 +456,11 @@ Page({
   onShow() {
     currentUser = null;
     this.applyPendingScriptFlow();
+    if (this.shouldRefreshAgentList) {
+      this.shouldRefreshAgentList = false;
+      this.getAgentList();
+      return;
+    }
     if (wx.getStorageSync('access_token') && !this.data.agentList.length && !this.data.loading) {
       this.getAgentList();
     }
@@ -422,6 +546,8 @@ Page({
 
   /** 打开对话页 */
   toChat(event) {
+    if (this.suppressNextTapUntil && Date.now() < this.suppressNextTapUntil) return;
+
     const { userId } = event.currentTarget.dataset;
     const { user } = this.getUserById(userId);
     if (!user) return;
@@ -454,6 +580,50 @@ Page({
       url: `/pages/videoChat/index?instructionSetId=${encodeURIComponent(instructionSetId)}&title=${encodeURIComponent(
         user.name,
       )}${scriptFlow ? '&flow=hotTopic&autoGenerate=1' : ''}`,
+    });
+  },
+
+  createInstructionSet() {
+    wx.navigateTo({
+      url: '/pages/instructionSetEditor/index?mode=create',
+      events: {
+        instructionSetSaved: () => {
+          this.shouldRefreshAgentList = true;
+        },
+      },
+    });
+  },
+
+  editInstructionSet(event) {
+    this.suppressNextTapUntil = Date.now() + 800;
+
+    const { userId } = event.currentTarget.dataset;
+    const { user } = this.getUserById(userId);
+
+    if (!user || !user.isUserCreated) {
+      wx.showToast({
+        title: '只能编辑自己创建的指令集',
+        icon: 'none',
+      });
+      return;
+    }
+
+    setInstructionSetEditorSeed({
+      id: user.instructionSetId,
+      name: user.name,
+      description: user.desc,
+      instructions: user.instructions,
+      tags: user.editableTags,
+      iconUrl: user.iconUrl,
+      isUserCreated: true,
+    });
+    wx.navigateTo({
+      url: `/pages/instructionSetEditor/index?mode=edit&id=${encodeURIComponent(user.instructionSetId)}`,
+      events: {
+        instructionSetSaved: () => {
+          this.shouldRefreshAgentList = true;
+        },
+      },
     });
   },
 

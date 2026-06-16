@@ -1,0 +1,95 @@
+<t-navbar title="{{title}}" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<scroll-view class="instruction-editor" scroll-y>
+  <view class="instruction-editor__intro">
+    <view class="instruction-editor__intro-icon">
+      <t-icon name="edit-1" size="40rpx" color="#00a884" />
+    </view>
+    <view class="instruction-editor__intro-main">
+      <view class="instruction-editor__intro-title">
+        {{mode === 'edit' ? '调整你的创作方法' : '创建专属创作助手'}}
+      </view>
+      <view class="instruction-editor__intro-desc">
+        {{mode === 'edit' ? '保存后会更新列表中的自建指令集' : '描述角色和创作规则，保存后会展示在创作助手首屏'}}
+      </view>
+    </view>
+  </view>
+
+  <view class="instruction-editor__form">
+    <view class="instruction-editor__field">
+      <view class="instruction-editor__label-row">
+        <text class="instruction-editor__label">名称</text>
+        <text class="instruction-editor__required">必填</text>
+      </view>
+      <input
+        class="instruction-editor__input"
+        value="{{name}}"
+        maxlength="24"
+        placeholder="例如：我的短视频文案助手"
+        placeholder-class="instruction-editor__placeholder"
+        bindinput="onNameInput"
+      />
+      <view class="instruction-editor__counter">{{name.length}}/24</view>
+    </view>
+
+    <view class="instruction-editor__field">
+      <view class="instruction-editor__label-row">
+        <text class="instruction-editor__label">简介</text>
+        <text class="instruction-editor__optional">选填</text>
+      </view>
+      <textarea
+        class="instruction-editor__textarea instruction-editor__textarea--short"
+        value="{{description}}"
+        maxlength="120"
+        auto-height
+        placeholder="一句话说明这个指令集适合做什么"
+        placeholder-class="instruction-editor__placeholder"
+        bindinput="onDescriptionInput"
+      />
+      <view class="instruction-editor__counter">{{description.length}}/120</view>
+    </view>
+
+    <view class="instruction-editor__field">
+      <view class="instruction-editor__label-row">
+        <text class="instruction-editor__label">核心指令</text>
+        <text class="instruction-editor__required">必填</text>
+      </view>
+      <textarea
+        class="instruction-editor__textarea"
+        value="{{instructions}}"
+        maxlength="2000"
+        placeholder="写清楚角色、目标、表达风格、输出结构和需要避免的内容"
+        placeholder-class="instruction-editor__placeholder"
+        bindinput="onInstructionsInput"
+      />
+      <view class="instruction-editor__tip"> 建议包含：你是谁、为谁创作、如何表达、最终输出什么 </view>
+      <view class="instruction-editor__counter">{{instructions.length}}/2000</view>
+    </view>
+
+    <view class="instruction-editor__field">
+      <view class="instruction-editor__label-row">
+        <text class="instruction-editor__label">标签</text>
+        <text class="instruction-editor__optional">最多 3 个</text>
+      </view>
+      <input
+        class="instruction-editor__input"
+        value="{{tagsText}}"
+        maxlength="40"
+        placeholder="用逗号分隔，例如：口播、理性、短视频"
+        placeholder-class="instruction-editor__placeholder"
+        bindinput="onTagsInput"
+      />
+    </view>
+  </view>
+
+  <view class="instruction-editor__cloud-note">
+    <t-icon name="cloud-upload" size="28rpx" color="#7c8d92" />
+    <text>保存后将同步到当前团队，仅你本人可以再次编辑。</text>
+  </view>
+</scroll-view>
+
+<view class="instruction-editor__footer">
+  <button class="instruction-editor__save" loading="{{isSaving}}" disabled="{{isSaving}}" bind:tap="saveInstructionSet">
+    {{mode === 'edit' ? '保存修改' : '创建指令集'}}
+  </button>
+</view>

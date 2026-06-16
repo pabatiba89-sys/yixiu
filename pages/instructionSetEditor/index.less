@@ -1,0 +1,219 @@
+@import '/variable.less';
+
+page {
+  height: 100vh;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(231, 251, 242, 0.82) 0, rgba(238, 248, 247, 0) 360rpx), @bg-color;
+}
+
+.instruction-editor {
+  box-sizing: border-box;
+  height: calc(100vh - 112rpx - env(safe-area-inset-bottom));
+  padding: 28rpx 28rpx 72rpx;
+}
+
+.instruction-editor__intro {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 26rpx 28rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  border-radius: 28rpx;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(221, 251, 244, 0.88)), #ffffff;
+  box-shadow:
+    0 22rpx 46rpx rgba(7, 42, 48, 0.09),
+    0 4rpx 0 rgba(194, 225, 220, 0.54),
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.96);
+}
+
+.instruction-editor__intro-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 12rpx 22rpx rgba(7, 42, 48, 0.08),
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.96);
+  flex: 0 0 auto;
+}
+
+.instruction-editor__intro-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.instruction-editor__intro-title {
+  color: @gy1;
+  font-size: 30rpx;
+  font-weight: 650;
+  line-height: 42rpx;
+}
+
+.instruction-editor__intro-desc {
+  margin-top: 6rpx;
+  color: @gy3;
+  font-size: 23rpx;
+  line-height: 34rpx;
+}
+
+.instruction-editor__form {
+  margin-top: 24rpx;
+  padding: 8rpx 28rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.86);
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 22rpx 46rpx rgba(7, 42, 48, 0.08),
+    0 4rpx 0 rgba(194, 225, 220, 0.48),
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.95);
+}
+
+.instruction-editor__field {
+  position: relative;
+  padding: 26rpx 0 30rpx;
+  border-bottom: 1rpx solid rgba(216, 232, 230, 0.76);
+}
+
+.instruction-editor__field:last-child {
+  border-bottom: 0;
+}
+
+.instruction-editor__label-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.instruction-editor__label {
+  color: @gy1;
+  font-size: 27rpx;
+  font-weight: 650;
+  line-height: 38rpx;
+}
+
+.instruction-editor__required,
+.instruction-editor__optional {
+  padding: 0 11rpx;
+  border-radius: @pill-radius;
+  font-size: 19rpx;
+  line-height: 32rpx;
+}
+
+.instruction-editor__required {
+  color: @brand7-active;
+  background: @brand7-light;
+}
+
+.instruction-editor__optional {
+  color: @gy3;
+  background: @surface-muted;
+}
+
+.instruction-editor__input,
+.instruction-editor__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1rpx solid rgba(216, 232, 230, 0.92);
+  border-radius: 20rpx;
+  background: @surface-muted;
+  color: @gy1;
+  font-size: 26rpx;
+  line-height: 40rpx;
+}
+
+.instruction-editor__input {
+  height: 86rpx;
+  padding: 0 24rpx;
+}
+
+.instruction-editor__textarea {
+  min-height: 320rpx;
+  padding: 22rpx 24rpx;
+}
+
+.instruction-editor__textarea--short {
+  min-height: 132rpx;
+}
+
+.instruction-editor__placeholder {
+  color: #9caeb2;
+}
+
+.instruction-editor__tip {
+  margin-top: 14rpx;
+  padding-right: 110rpx;
+  color: @gy3;
+  font-size: 21rpx;
+  line-height: 32rpx;
+}
+
+.instruction-editor__counter {
+  position: absolute;
+  right: 4rpx;
+  bottom: 8rpx;
+  color: #9caeb2;
+  font-size: 20rpx;
+  line-height: 30rpx;
+}
+
+.instruction-editor__cloud-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  margin: 24rpx 8rpx 0;
+  color: @gy3;
+  font-size: 21rpx;
+  line-height: 32rpx;
+}
+
+.instruction-editor__cloud-note text {
+  flex: 1;
+  min-width: 0;
+}
+
+.instruction-editor__footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.94);
+  border-top: 1rpx solid rgba(216, 232, 230, 0.82);
+  backdrop-filter: blur(20rpx);
+}
+
+.instruction-editor__save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 80rpx;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 22rpx;
+  background: linear-gradient(135deg, #12d6ad, #00a884);
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 650;
+  line-height: 80rpx;
+  box-shadow:
+    0 16rpx 30rpx rgba(18, 214, 173, 0.24),
+    0 4rpx 0 rgba(0, 121, 98, 0.28),
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.25);
+}
+
+.instruction-editor__save::after {
+  border: 0;
+}
+
+.instruction-editor__save[disabled] {
+  color: rgba(255, 255, 255, 0.76);
+  background: @brand7-disabled;
+  box-shadow: none;
+}

@@ -1,4 +1,4 @@
-<t-navbar title="制作图片" left-arrow />
+<t-navbar title="制作图片" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="image-generation-create">
   <view class="image-generation-create__header">
@@ -13,7 +13,7 @@
 
   <view class="image-generation-create__panel">
     <view class="image-generation-create__panel-title">1. 上传本人照片</view>
-    <view class="image-generation-create__panel-desc">支持 jpg / png / webp，单边 300-2000px，图片不超过 5MB</view>
+    <view class="image-generation-create__panel-desc">支持 jpg / png / webp</view>
 
     <view wx:if="{{sourceImage}}" class="image-generation-create__image-wrap">
       <image class="image-generation-create__image" src="{{sourceImage.path}}" mode="aspectFill" />
