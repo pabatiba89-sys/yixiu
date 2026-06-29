@@ -1,0 +1,299 @@
+<t-navbar title="视频详情" left-arrow />
+
+<view class="video-detail">
+  <view class="video-detail__notice">
+    <text class="video-detail__notice-badge">AI生成视频</text>
+    <text>本视频由人工智能辅助生成，请核验内容后保存或发布</text>
+  </view>
+
+  <view wx:if="{{isLoading}}" class="video-detail__state">
+    <t-icon name="loading" size="58rpx" color="#12d6ad" />
+    <view class="video-detail__state-title">视频详情加载中</view>
+  </view>
+
+  <view wx:elif="{{detailItem.id}}" class="video-detail__card">
+    <video
+      wx:if="{{detailItem.videoUrl}}"
+      class="video-detail__video"
+      src="{{detailItem.videoUrl}}"
+      controls="{{true}}"
+      object-fit="contain"
+    />
+    <image
+      wx:elif="{{detailItem.coverUrl}}"
+      class="video-detail__cover"
+      src="{{detailItem.coverUrl}}"
+      mode="aspectFit"
+    />
+    <view wx:else class="video-detail__empty-video">
+      <t-icon name="video" size="72rpx" color="#7c8d92" />
+      <view>视频尚未生成</view>
+    </view>
+
+    <view class="video-detail__body">
+      <view class="video-detail__head">
+        <view class="video-detail__title">{{detailItem.title}}</view>
+        <view class="video-detail__record-ai-badge">AI生成</view>
+        <t-tag size="small" theme="{{detailItem.statusTheme}}" variant="light">{{detailItem.statusText}}</t-tag>
+      </view>
+
+      <view class="video-detail__actions">
+        <t-button
+          disabled="{{!detailItem.videoUrl || isSavingVideo}}"
+          loading="{{isSavingVideo}}"
+          icon="download"
+          size="medium"
+          theme="primary"
+          bind:tap="saveDetailVideo"
+        >
+          保存
+        </t-button>
+        <t-button
+          wx:if="{{detailItem.canPublish}}"
+          disabled="{{!detailItem.videoUrl || !detailItem.publishId || isSavingVideo || isPublishingVideo}}"
+          loading="{{isPublishingVideo}}"
+          icon="upload"
+          size="medium"
+          theme="light"
+          bind:tap="openPublishPanel"
+        >
+          发布
+        </t-button>
+        <t-button
+          wx:if="{{hasTeamAssignmentAccess && detailItem.canAssignTeam}}"
+          disabled="{{isSavingVideo || isPublishingVideo || isAssigningTeam}}"
+          loading="{{isAssigningTeam}}"
+          icon="user"
+          size="medium"
+          theme="light"
+          bind:tap="openAssignmentPanel"
+        >
+          分配
+        </t-button>
+        <t-button
+          wx:if="{{detailItem.canRemake}}"
+          disabled="{{isSavingVideo || isPublishingVideo}}"
+          icon="replay"
+          size="medium"
+          theme="light"
+          bind:tap="remakeDetailVideo"
+        >
+          重新制作
+        </t-button>
+      </view>
+
+      <view class="video-detail__info">
+        <view class="video-detail__row">
+          <text>话题</text>
+          <text>{{detailItem.topic || '-'}}</text>
+        </view>
+        <view class="video-detail__row">
+          <text>形象</text>
+          <text>{{detailItem.humanName || '-'}}</text>
+        </view>
+        <view class="video-detail__row">
+          <text>声音</text>
+          <text>{{detailItem.voiceName || '-'}}</text>
+        </view>
+        <view class="video-detail__row">
+          <text>视频包装模板</text>
+          <text>{{detailItem.videoTemplateName || '-'}}</text>
+        </view>
+        <view class="video-detail__row">
+          <text>视频封面模板</text>
+          <text>{{detailItem.coverTemplateName || '-'}}</text>
+        </view>
+        <view wx:if="{{detailItem.createdAt}}" class="video-detail__row">
+          <text>创建时间</text>
+          <text>{{detailItem.createdAt}}</text>
+        </view>
+        <view wx:if="{{detailItem.creatorText}}" class="video-detail__row">
+          <text>创建人</text>
+          <text>{{detailItem.creatorText}}</text>
+        </view>
+        <view wx:if="{{detailItem.taskId}}" class="video-detail__row">
+          <text>任务 ID</text>
+          <text>{{detailItem.taskId}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{detailItem.failureReason}}" class="video-detail__failure">
+        失败原因：{{detailItem.failureReason}}
+      </view>
+
+      <view class="video-detail__script-card">
+        <view class="video-detail__script-title">文案</view>
+        <view class="video-detail__script-content">{{detailItem.script || '暂无文案'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="video-detail__state">
+    <t-icon name="video" size="68rpx" color="#8da1a4" />
+    <view class="video-detail__state-title">{{errorText || '没有找到视频详情'}}</view>
+    <view class="video-detail__state-desc">可以返回我的视频查看最新记录</view>
+    <t-button theme="primary" size="medium" bind:tap="goToVideoList">我的视频</t-button>
+  </view>
+</view>
+
+<view wx:if="{{assignPanelVisible}}" class="aihuman-assign">
+  <view class="aihuman-assign__mask" catchtap="closeAssignmentPanel"></view>
+  <view class="aihuman-assign__sheet" catchtouchmove="noop">
+    <view class="aihuman-assign__handle"></view>
+    <view class="aihuman-assign__head">
+      <view>
+        <view class="aihuman-assign__title">分配到团队</view>
+        <view class="aihuman-assign__desc">{{pendingAssignmentTitle || '选择接收视频的团队主账号'}}</view>
+      </view>
+      <view class="aihuman-assign__close" catchtap="closeAssignmentPanel">
+        <t-icon name="close" size="36rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <view class="aihuman-assign__search">
+      <input
+        class="aihuman-assign__search-input"
+        value="{{assignmentKeyword}}"
+        confirm-type="search"
+        placeholder="搜索手机号、昵称或真实姓名"
+        bindinput="onAssignmentKeywordInput"
+        bindconfirm="searchAssignmentTeams"
+      />
+      <t-button size="small" theme="primary" disabled="{{isLoadingAssignmentTeams}}" bind:tap="searchAssignmentTeams">
+        搜索
+      </t-button>
+    </view>
+
+    <scroll-view scroll-y class="aihuman-assign__teams">
+      <view
+        wx:for="{{assignmentTeams}}"
+        wx:key="id"
+        class="aihuman-assign__team {{selectedAssignmentTeamPhone === item.teamPhone && selectedAssignmentMainUserId === item.mainUserId ? 'is-active' : ''}} {{item.assignable ? '' : 'is-disabled'}}"
+        data-index="{{index}}"
+        catchtap="selectAssignmentTeam"
+      >
+        <view class="aihuman-assign__team-main">
+          <view class="aihuman-assign__team-name">{{item.team_name}}</view>
+          <view class="aihuman-assign__team-phone">主账号 ID {{item.mainUserId}}</view>
+        </view>
+        <view class="aihuman-assign__team-side">
+          <view class="aihuman-assign__team-benefit">权益 {{item.videoBenefit}}</view>
+          <view class="aihuman-assign__team-status">{{item.statusText}}</view>
+        </view>
+        <t-icon
+          wx:if="{{selectedAssignmentTeamPhone === item.teamPhone && selectedAssignmentMainUserId === item.mainUserId}}"
+          name="check-circle-filled"
+          size="34rpx"
+          color="#12d6ad"
+        />
+      </view>
+      <view wx:if="{{isLoadingAssignmentTeams}}" class="aihuman-assign__empty">正在加载团队...</view>
+      <view wx:elif="{{!assignmentTeams.length}}" class="aihuman-assign__empty">暂无符合条件的团队</view>
+    </scroll-view>
+
+    <view class="aihuman-assign__notice">分配成功后，视频会归属目标团队，且目标团队视频权益减少 1。</view>
+
+    <view class="aihuman-assign__actions">
+      <t-button size="large" theme="light" block disabled="{{isAssigningTeam}}" bind:tap="closeAssignmentPanel">
+        取消
+      </t-button>
+      <t-button
+        size="large"
+        theme="primary"
+        block
+        loading="{{isAssigningTeam}}"
+        disabled="{{!selectedAssignmentTeamPhone || !selectedAssignmentMainUserId || isAssigningTeam || isLoadingAssignmentTeams}}"
+        bind:tap="assignDetailVideo"
+      >
+        确认分配
+      </t-button>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{publishPanelVisible}}" class="aihuman-publish">
+  <view class="aihuman-publish__mask" catchtap="closePublishPanel"></view>
+  <view class="aihuman-publish__sheet" catchtouchmove="noop">
+    <view class="aihuman-publish__handle"></view>
+    <view class="aihuman-publish__head">
+      <view>
+        <view class="aihuman-publish__title">发布设置</view>
+        <view class="aihuman-publish__desc">{{pendingPublishTitle || '选择账号和发布时间'}}</view>
+      </view>
+      <view class="aihuman-publish__close" catchtap="closePublishPanel">
+        <t-icon name="close" size="36rpx" color="#7c8d92" />
+      </view>
+    </view>
+
+    <view class="aihuman-publish__section-title">发布账号</view>
+    <scroll-view scroll-y class="aihuman-publish__accounts">
+      <view
+        wx:for="{{publishAccounts}}"
+        wx:key="id"
+        class="aihuman-publish__account {{selectedPublishAccountId === item.id ? 'is-active' : ''}}"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        catchtap="selectPublishAccount"
+      >
+        <view class="aihuman-publish__account-avatar">{{item.shortName}}</view>
+        <view class="aihuman-publish__account-name">{{item.name}}</view>
+        <t-icon
+          wx:if="{{selectedPublishAccountId === item.id}}"
+          name="check-circle-filled"
+          size="34rpx"
+          color="#12d6ad"
+        />
+      </view>
+      <view wx:if="{{isLoadingPublishAccounts}}" class="aihuman-publish__empty">正在加载发布账号...</view>
+      <view wx:elif="{{!publishAccounts.length}}" class="aihuman-publish__empty">暂无可选发布账号</view>
+    </scroll-view>
+
+    <view class="aihuman-publish__section-title">发布时间</view>
+    <view class="aihuman-publish__mode">
+      <view
+        class="aihuman-publish__mode-item {{publishMode === 'scheduled' ? 'is-active' : ''}}"
+        data-mode="scheduled"
+        catchtap="selectPublishMode"
+      >
+        定时发布
+      </view>
+      <view
+        class="aihuman-publish__mode-item {{publishMode === 'now' ? 'is-active' : ''}}"
+        data-mode="now"
+        catchtap="selectPublishMode"
+      >
+        立即发布
+      </view>
+    </view>
+    <view wx:if="{{publishMode === 'scheduled'}}" class="aihuman-publish__time-grid">
+      <picker mode="date" value="{{publishDate}}" start="{{publishDate}}" bindchange="onPublishDateChange">
+        <view class="aihuman-publish__time-card">
+          <view class="aihuman-publish__time-label">日期</view>
+          <view class="aihuman-publish__time-value">{{publishDate}}</view>
+        </view>
+      </picker>
+      <picker mode="time" value="{{publishTime}}" bindchange="onPublishTimeChange">
+        <view class="aihuman-publish__time-card">
+          <view class="aihuman-publish__time-label">时间</view>
+          <view class="aihuman-publish__time-value">{{publishTime}}</view>
+        </view>
+      </picker>
+    </view>
+
+    <view class="aihuman-publish__actions">
+      <t-button size="large" theme="light" block disabled="{{isPublishingVideo}}" bind:tap="closePublishPanel">
+        取消
+      </t-button>
+      <t-button
+        size="large"
+        theme="primary"
+        block
+        loading="{{isPublishingVideo}}"
+        disabled="{{!selectedPublishAccountId || !selectedPublishAccount || (publishMode !== 'now' && (!publishDate || !publishTime)) || isPublishingVideo || isLoadingPublishAccounts}}"
+        bind:tap="publishDetailVideo"
+      >
+        确认发布
+      </t-button>
+    </view>
+  </view>
+</view>

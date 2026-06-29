@@ -40,7 +40,8 @@
       "root": "pages/aihumanList",
       "name": "aihumanList",
       "pages": [
-        "index"
+        "index",
+        "detail"
       ]
     },
     {
