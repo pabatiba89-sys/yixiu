@@ -1,5 +1,6 @@
 import { createInstructionSet, editInstructionSet } from '~/api/instructionSets';
 import { clearInstructionSetEditorSeed, getInstructionSetEditorSeed } from '~/utils/instructionSetEditorState';
+import { INSTRUCTION_SET_TYPES, normalizeInstructionSetType } from '~/utils/instructionSetTypes';
 
 const getText = (value) => {
   if (value === null || value === undefined) return '';
@@ -66,6 +67,8 @@ Page({
     description: '',
     instructions: '',
     tagsText: '',
+    type: INSTRUCTION_SET_TYPES[0].value,
+    typeOptions: INSTRUCTION_SET_TYPES,
     isSaving: false,
   },
 
@@ -100,6 +103,13 @@ Page({
           instructionSet.system_prompt,
       ),
       tagsText: normalizeTagsText(instructionSet.tags),
+      type: normalizeInstructionSetType(
+        instructionSet.type ||
+          instructionSet.instructionSetType ||
+          instructionSet.instruction_set_type ||
+          instructionSet.creativeType ||
+          instructionSet.creative_type,
+      ),
     });
   },
 
@@ -123,6 +133,10 @@ Page({
     this.setData({ tagsText: event.detail.value });
   },
 
+  onTypeSelect(event) {
+    this.setData({ type: normalizeInstructionSetType(event.currentTarget.dataset.type) });
+  },
+
   async saveInstructionSet() {
     const name = getText(this.data.name);
     const description = getText(this.data.description);
@@ -135,6 +149,7 @@ Page({
           .filter(Boolean),
       ),
     ).slice(0, 3);
+    const type = normalizeInstructionSetType(this.data.type);
 
     if (!name) {
       wx.showToast({ title: '请输入指令集名称', icon: 'none' });
@@ -154,6 +169,7 @@ Page({
         description,
         instructions,
         tags,
+        type,
       };
       const response =
         this.data.mode === 'edit'

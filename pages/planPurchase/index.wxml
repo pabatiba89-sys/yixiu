@@ -1,37 +1,48 @@
 <t-navbar title="套餐购买" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="plan-page">
-  <view class="plan-page__header">
-    <view class="plan-page__title">套餐购买</view>
-    <view class="plan-page__desc">购买后额度会同步到我的页面</view>
+  <view class="plan-page__hero">
+    <view class="plan-page__hero-copy">
+      <view class="plan-page__eyebrow">Creator Plan</view>
+      <view class="plan-page__title">套餐购买</view>
+      <view class="plan-page__desc">购买后额度会同步到我的页面，数字人、声音、视频和音乐制作统一管理</view>
+    </view>
+    <view class="plan-page__hero-icon">
+      <t-icon name="gift" size="52rpx" color="#ffffff" />
+    </view>
   </view>
 
   <view wx:if="{{isLoading}}" class="plan-page__state">
+    <t-icon name="loading" size="58rpx" color="#00a884" />
     <view class="plan-page__state-title">套餐加载中</view>
     <view class="plan-page__state-desc">正在获取可购买套餐</view>
   </view>
 
   <view wx:elif="{{list.length}}" class="plan-page__list">
-    <view wx:for="{{list}}" wx:key="id" class="plan-page__card">
+    <view
+      wx:for="{{list}}"
+      wx:key="id"
+      class="plan-page__card {{index === 1 ? 'plan-page__card--featured' : ''}}"
+    >
       <view class="plan-page__card-head">
-        <view>
+        <view class="plan-page__card-copy">
+          <view class="plan-page__badge">{{item.badgeText}}</view>
           <view class="plan-page__card-title">{{item.name}}</view>
+          <view wx:if="{{item.summary}}" class="plan-page__card-desc">{{item.summary}}</view>
         </view>
-        <view class="plan-page__price">{{item.priceText}}</view>
+        <view class="plan-page__price-wrap">
+          <view class="plan-page__price">{{item.priceText}}</view>
+          <view class="plan-page__price-note">一次购买</view>
+        </view>
       </view>
 
       <view class="plan-page__quota">
-        <view class="plan-page__quota-item">
-          <text>{{item.aiHumanTotal}}</text>
-          <text>数字人</text>
-        </view>
-        <view class="plan-page__quota-item">
-          <text>{{item.voiceTotal}}</text>
-          <text>声音</text>
-        </view>
-        <view class="plan-page__quota-item">
-          <text>{{item.videoTotal}}</text>
-          <text>视频</text>
+        <view wx:for="{{item.benefitItems}}" wx:for-item="benefit" wx:key="key" class="plan-page__quota-item">
+          <view class="plan-page__quota-icon">
+            <t-icon name="{{benefit.icon}}" size="30rpx" color="#00a884" />
+          </view>
+          <view class="plan-page__quota-value">{{benefit.value}}</view>
+          <view class="plan-page__quota-label">{{benefit.label}}</view>
         </view>
       </view>
 
@@ -44,12 +55,13 @@
         data-index="{{index}}"
         bind:tap="purchasePlan"
       >
-        购买套餐
+        {{item.isPurchasing ? '购买中' : '立即购买'}}
       </t-button>
     </view>
   </view>
 
   <view wx:else class="plan-page__state">
+    <t-icon name="info-circle" size="64rpx" color="#8da1a4" />
     <view class="plan-page__state-title">{{errorText || '暂无可购买套餐'}}</view>
     <view class="plan-page__state-desc">下拉页面可重新刷新</view>
     <t-button theme="primary" size="medium" bind:tap="loadPlans">重试</t-button>

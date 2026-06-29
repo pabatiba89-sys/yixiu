@@ -148,8 +148,8 @@ const formatDateValue = (date) =>
 
 const formatTimeValue = (date) => `${padDateValue(date.getHours())}:${padDateValue(date.getMinutes())}`;
 
-const getDefaultPublishSchedule = () => {
-  const date = new Date(Date.now() + DEFAULT_PUBLISH_DELAY_MINUTES * 60 * 1000);
+const getDefaultPublishSchedule = (delayMinutes = DEFAULT_PUBLISH_DELAY_MINUTES) => {
+  const date = new Date(Date.now() + delayMinutes * 60 * 1000);
 
   return {
     publishDate: formatDateValue(date),
@@ -1580,6 +1580,37 @@ const getDetailMaterials = (item = {}) => {
     .concat(getArray(shanjianData.materials));
 };
 
+const getBgmusicUrl = (item = {}) => {
+  const shanjianData = getShanjianData(item);
+  const packRules = getObject(shanjianData.packRules || shanjianData.pack_rules);
+  const bgmusic = getObject(item.bgmusic || item.bgMusic || item.bg_music || shanjianData.bgmusic || shanjianData.bgMusic || shanjianData.bg_music);
+  const backgroundMusic = getObject(
+    item.backgroundMusic ||
+      item.background_music ||
+      packRules.backgroundMusic ||
+      packRules.background_music ||
+      shanjianData.backgroundMusic ||
+      shanjianData.background_music,
+  );
+
+  return formatApiUrl(
+    bgmusic.url ||
+      bgmusic.audioUrl ||
+      bgmusic.audio_url ||
+      bgmusic.musicUrl ||
+      bgmusic.music_url ||
+      backgroundMusic.audioUrl ||
+      backgroundMusic.audio_url ||
+      backgroundMusic.musicUrl ||
+      backgroundMusic.music_url ||
+      backgroundMusic.url ||
+      item.musicUrl ||
+      item.music_url ||
+      shanjianData.musicUrl ||
+      shanjianData.music_url,
+  );
+};
+
 const normalizePrefillMaterials = (items = []) => {
   const seen = {};
 
@@ -1723,6 +1754,8 @@ const buildProductionPrefillDraft = (item = {}, productionType = 'mix') => {
     ),
     coverTemplateName: pickText(source.coverTemplateName, source.cover_template_name),
     coverTemplatePreviewUrl: getTemplatePreviewUrl(source, 'cover'),
+    bgmusic: getBgmusicUrl(source),
+    bgmusicName: pickText(source.bgmusicName, source.bg_music_name, source.musicName, source.music_name),
     coverFile: normalizePrefillCoverFile(source),
     selectedMaterials,
     materials: selectedMaterials,
@@ -1799,6 +1832,7 @@ Page({
     topicInput: '',
     formScript: '',
     scriptLength: 0,
+    instructionSetType: '',
     selectedHumanId: '',
     selectedHumanName: '',
     selectedHumanPreviewUrl: '',
@@ -1811,6 +1845,9 @@ Page({
     selectedCoverTemplateId: '',
     selectedCoverTemplateName: '',
     selectedCoverTemplatePreviewUrl: '',
+    selectedMusicId: '',
+    selectedMusicName: '',
+    selectedMusicUrl: '',
     presetPanelVisible: false,
     isLoadingPresets: false,
     presetList: [],
@@ -1828,6 +1865,7 @@ Page({
     publishAccounts: [],
     selectedPublishAccountId: '',
     selectedPublishAccount: '',
+    publishMode: 'scheduled',
     publishDate: '',
     publishTime: '',
     pendingPublishVideoId: '',
@@ -1883,10 +1921,10 @@ Page({
   getShareTitle() {
     const detailItem = this.data.detailItem || {};
 
-    if (this.data.mode === 'detail' && detailItem.title) return `${detailItem.title} - 亿秀视频制作`;
-    if (this.data.mode === 'create') return '来亿秀制作一条数字人视频';
+    if (this.data.mode === 'detail' && detailItem.title) return `${detailItem.title} - 亿秀(喀理)系统视频制作`;
+    if (this.data.mode === 'create') return '来亿秀(喀理)系统制作一条数字人视频';
 
-    return '亿秀素材混剪视频制作';
+    return '亿秀(喀理)系统素材混剪视频制作';
   },
 
   getSharePath() {
@@ -2178,6 +2216,9 @@ Page({
       selectedCoverTemplateId: '',
       selectedCoverTemplateName: '',
       selectedCoverTemplatePreviewUrl: '',
+      selectedMusicId: '',
+      selectedMusicName: '',
+      selectedMusicUrl: '',
       presetPanelVisible: false,
       presetErrorText: '',
       selectedMaterials: [],
@@ -2323,6 +2364,12 @@ Page({
     const selectedVideoTemplateName = pickText(draft.videoTemplateName, draft.styleName, draftDetail.videoTemplateName);
     const selectedCoverTemplateId = pickText(draft.coverTemplateId, draftDetail.coverTemplateId);
     const selectedCoverTemplateName = pickText(draft.coverTemplateName, draftDetail.coverTemplateName);
+    const selectedMusicUrl = pickText(draft.bgmusic, draft.bgMusic, draft.bg_music, draftDetail.bgmusic);
+    const selectedMusicName = pickText(draft.bgmusicName, draft.bgMusicName, draft.musicName, draftDetail.bgmusicName);
+    const selectedMusicId = pickText(draft.musicId, draft.music_id, draft.bgmusicId, draft.bg_music_id, selectedMusicUrl);
+    const instructionSetType =
+      decodeQueryText(options.instructionSetType || options.instruction_set_type || options.type) ||
+      pickText(draft.instructionSetType, draft.instruction_set_type, draftDetail.instructionSetType);
     const draftRecordId = isRemakePrefill
       ? ''
       : pickText(
@@ -2343,6 +2390,8 @@ Page({
       !selectedVoiceId &&
       !selectedVideoTemplateId &&
       !selectedCoverTemplateId &&
+      !selectedMusicUrl &&
+      !instructionSetType &&
       !coverFile &&
       !selectedMaterials.length &&
       !draftRecordId
@@ -2371,6 +2420,10 @@ Page({
       selectedCoverTemplateId,
       selectedCoverTemplateName,
       selectedCoverTemplatePreviewUrl: pickText(draft.coverTemplatePreviewUrl, draftDetail.coverTemplatePreviewUrl),
+      selectedMusicId,
+      selectedMusicName: selectedMusicName || (selectedMusicUrl ? '已选择背景音乐' : ''),
+      selectedMusicUrl,
+      instructionSetType,
       selectedMaterials,
       coverFile,
       materials: [],
@@ -2561,6 +2614,7 @@ Page({
       voice: this.data.selectedVoiceId,
       videoTemplate: this.data.selectedVideoTemplateId,
       coverTemplate: this.data.selectedCoverTemplateId,
+      music: this.data.selectedMusicId || this.data.selectedMusicUrl,
       material: this.data.selectedMaterials.map((item) => item.id).join(','),
     };
 
@@ -2621,6 +2675,15 @@ Page({
         selectedCoverTemplateId: option.id,
         selectedCoverTemplateName: option.title,
         selectedCoverTemplatePreviewUrl: option.previewUrl || '',
+      });
+      return;
+    }
+
+    if (option.type === 'music') {
+      this.setData({
+        selectedMusicId: option.id || option.audioUrl || option.url,
+        selectedMusicName: option.title || '已选择背景音乐',
+        selectedMusicUrl: option.audioUrl || option.url || '',
       });
       return;
     }
@@ -2892,6 +2955,7 @@ Page({
         this.data.selectedVoiceId ||
         this.data.selectedVideoTemplateId ||
         this.data.selectedCoverTemplateId ||
+        this.data.selectedMusicUrl ||
         this.data.coverFile ||
         this.data.materials.length ||
         this.data.selectedMaterials.length,
@@ -3084,6 +3148,7 @@ Page({
       selectedVideoTemplateName,
       selectedCoverTemplateId,
       selectedCoverTemplateName,
+      selectedMusicUrl,
       draftRecordId,
     } = this.data;
     const isOralProduction = this.data.productionType === 'oral';
@@ -3110,6 +3175,8 @@ Page({
         keywordSwitch: true,
         backgroundMusic: {
           audioSwitch: true,
+          audioUrl: selectedMusicUrl || '',
+          url: selectedMusicUrl || '',
         },
       },
       processRules: {
@@ -3142,7 +3209,14 @@ Page({
       templateScene: this.getTemplateScene(),
       materials,
       is_draft: Boolean(isDraft),
+      bgmusic: {
+        url: selectedMusicUrl || '',
+      },
       shanjianData,
+    };
+
+    shanjianData.bgmusic = {
+      url: selectedMusicUrl || '',
     };
 
     if (draftRecordId) {
@@ -3576,6 +3650,7 @@ Page({
       publishAccounts: [],
       selectedPublishAccountId: '',
       selectedPublishAccount: '',
+      publishMode: 'scheduled',
       publishDate: schedule.publishDate,
       publishTime: schedule.publishTime,
       pendingPublishVideoId: videoId,
@@ -3629,13 +3704,25 @@ Page({
     });
   },
 
+  selectPublishMode(e) {
+    const mode = getText(e.currentTarget.dataset.mode);
+
+    this.setData({
+      publishMode: mode === 'now' ? 'now' : 'scheduled',
+    });
+  },
+
   onPublishDateChange(e) {
+    if (this.data.publishMode === 'now') return;
+
     this.setData({
       publishDate: getText(e.detail.value),
     });
   },
 
   onPublishTimeChange(e) {
+    if (this.data.publishMode === 'now') return;
+
     this.setData({
       publishTime: getText(e.detail.value),
     });
@@ -3647,7 +3734,11 @@ Page({
     const videoId = getText(this.data.pendingPublishVideoId);
     const accountId = getText(this.data.selectedPublishAccountId);
     const accountName = getText(this.data.selectedPublishAccount);
-    const publishTime = buildPublishTime(this.data.publishDate, this.data.publishTime);
+    const isPublishNow = this.data.publishMode === 'now';
+    const nowSchedule = isPublishNow ? getDefaultPublishSchedule(0) : {};
+    const publishDate = isPublishNow ? nowSchedule.publishDate : this.data.publishDate;
+    const publishTimeValue = isPublishNow ? nowSchedule.publishTime : this.data.publishTime;
+    const publishTime = buildPublishTime(publishDate, publishTimeValue);
 
     if (!videoId) {
       this.showToast('视频 ID 不存在');
@@ -3657,7 +3748,7 @@ Page({
       this.showToast('请选择发布账号');
       return;
     }
-    if (!getText(this.data.publishDate) || !getText(this.data.publishTime)) {
+    if (!isPublishNow && (!getText(this.data.publishDate) || !getText(this.data.publishTime))) {
       this.showToast('请选择发布时间');
       return;
     }
@@ -3681,6 +3772,8 @@ Page({
         accountName,
         publish_time: publishTime,
         publishTime,
+        publish_now: isPublishNow,
+        publishNow: isPublishNow,
       });
       this.setData({
         publishPanelVisible: false,

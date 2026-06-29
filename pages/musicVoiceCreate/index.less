@@ -1,0 +1,346 @@
+@import '/variable.less';
+
+.music-voice {
+  min-height: 100vh;
+  padding: 30rpx 28rpx 80rpx;
+  background: linear-gradient(180deg, rgba(231, 251, 242, 0.72) 0, rgba(238, 248, 247, 0) 360rpx), @bg-color;
+  box-sizing: border-box;
+
+  --td-textarea-background-color: @surface-muted;
+
+  &__header {
+    margin-bottom: 24rpx;
+  }
+
+  &__title {
+    color: @gy1;
+    font-size: 42rpx;
+    font-weight: 750;
+    line-height: 56rpx;
+  }
+
+  &__desc {
+    margin-top: 8rpx;
+    color: @gy3;
+    font-size: 25rpx;
+    line-height: 38rpx;
+  }
+
+  &__panel {
+    position: relative;
+    margin-bottom: 24rpx;
+    padding: 30rpx;
+    border: 1rpx solid rgba(7, 42, 48, 0.06);
+    border-radius: @card-radius;
+    background: @bg-color-white;
+    box-shadow: @card-shadow;
+    box-sizing: border-box;
+  }
+
+  &__step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52rpx;
+    height: 52rpx;
+    margin-bottom: 14rpx;
+    border-radius: 18rpx;
+    background: @brand7-light;
+    color: @brand7-active;
+    font-size: 26rpx;
+    font-weight: 800;
+  }
+
+  &__panel-title {
+    color: @gy1;
+    font-size: 31rpx;
+    font-weight: 750;
+    line-height: 44rpx;
+  }
+
+  &__field-label {
+    margin: 24rpx 0 12rpx;
+    color: @gy2;
+    font-size: 24rpx;
+    font-weight: 650;
+    line-height: 34rpx;
+  }
+
+  &__source-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16rpx;
+    margin: 24rpx 0;
+  }
+
+  &__selected-source {
+    display: flex;
+    gap: 14rpx;
+    margin: 20rpx 0;
+    padding: 18rpx;
+    border-radius: 20rpx;
+    background: @surface-muted;
+  }
+
+  &__selected-title {
+    color: @gy1;
+    font-size: 25rpx;
+    font-weight: 750;
+    line-height: 36rpx;
+  }
+
+  &__picker {
+    margin-bottom: 22rpx;
+    border: 1rpx solid @border-color;
+    border-radius: @control-radius;
+    background: @surface-muted;
+  }
+
+  &__picker--disabled {
+    opacity: 0.65;
+  }
+
+  &__picker-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 88rpx;
+    padding: 0 22rpx;
+    box-sizing: border-box;
+  }
+
+  &__picker-text {
+    overflow: hidden;
+    color: @gy1;
+    font-size: 26rpx;
+    font-weight: 650;
+    line-height: 36rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__picker-placeholder {
+    color: @gy3;
+    font-size: 26rpx;
+    line-height: 36rpx;
+  }
+
+  &__sheet {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 99;
+  }
+
+  &__sheet-mask {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(6, 20, 29, 0.42);
+  }
+
+  &__sheet-panel {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-height: 78vh;
+    padding: 28rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+    border-radius: 32rpx 32rpx 0 0;
+    background: @bg-color-white;
+    box-sizing: border-box;
+  }
+
+  &__sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20rpx;
+  }
+
+  &__sheet-title {
+    color: @gy1;
+    font-size: 32rpx;
+    font-weight: 800;
+    line-height: 44rpx;
+  }
+
+  &__sheet-count {
+    margin-top: 4rpx;
+    color: @gy3;
+    font-size: 22rpx;
+    line-height: 32rpx;
+  }
+
+  &__sheet-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    border-radius: 50%;
+    background: @surface-muted;
+    flex-shrink: 0;
+  }
+
+  &__search {
+    margin: 24rpx 0 18rpx;
+    border: 1rpx solid @border-color;
+    border-radius: @control-radius;
+    background: @surface-muted;
+  }
+
+  &__search-input {
+    width: 100%;
+    height: 82rpx;
+    padding: 0 22rpx;
+    color: @gy1;
+    font-size: 26rpx;
+    box-sizing: border-box;
+  }
+
+  &__voice-list {
+    max-height: 52vh;
+  }
+
+  &__voice-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18rpx;
+    min-height: 88rpx;
+    margin-bottom: 12rpx;
+    padding: 0 22rpx;
+    border: 1rpx solid @border-color;
+    border-radius: 20rpx;
+    background: #ffffff;
+    box-sizing: border-box;
+  }
+
+  &__voice-option--active {
+    border-color: @brand7-normal;
+    background: @brand7-light;
+  }
+
+  &__voice-name {
+    overflow: hidden;
+    color: @gy1;
+    font-size: 27rpx;
+    font-weight: 650;
+    line-height: 38rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__voice-empty {
+    padding: 56rpx 0;
+    color: @gy3;
+    font-size: 25rpx;
+    line-height: 36rpx;
+    text-align: center;
+  }
+
+  &__record-box {
+    margin-top: 24rpx;
+    padding: 28rpx;
+    border: 1rpx solid @border-color;
+    border-radius: 24rpx;
+    background: @surface-muted;
+    text-align: center;
+  }
+
+  &__record-time {
+    color: @brand7-active;
+    font-size: 48rpx;
+    font-weight: 800;
+    line-height: 60rpx;
+  }
+
+  &__record-desc {
+    margin: 8rpx 0 22rpx;
+    color: @gy3;
+    font-size: 23rpx;
+    line-height: 34rpx;
+  }
+
+  &__input {
+    width: 100%;
+    height: 88rpx;
+    margin-bottom: 20rpx;
+    padding: 0 22rpx;
+    border: 1rpx solid @border-color;
+    border-radius: @control-radius;
+    background: @surface-muted;
+    color: @gy1;
+    font-size: 26rpx;
+    box-sizing: border-box;
+  }
+
+  &__textarea {
+    margin-bottom: 20rpx;
+    padding: 22rpx;
+    border: 1rpx solid @border-color;
+    border-radius: @control-radius;
+    background: @surface-muted;
+  }
+
+  &__result,
+  &__sentence,
+  &__success {
+    margin-top: 22rpx;
+    padding: 20rpx;
+    border-radius: 20rpx;
+    background: @surface-muted;
+  }
+
+  &__result-label {
+    color: @gy3;
+    font-size: 22rpx;
+    font-weight: 650;
+    line-height: 32rpx;
+  }
+
+  &__wait-text {
+    margin: 8rpx 0 14rpx;
+    color: @brand7-active;
+    font-size: 23rpx;
+    font-weight: 650;
+    line-height: 34rpx;
+  }
+
+  &__submit-notice {
+    margin-top: 18rpx;
+    padding: 18rpx 20rpx;
+    border-radius: 18rpx;
+    background: @brand7-light;
+    color: @brand7-active;
+    font-size: 24rpx;
+    font-weight: 650;
+    line-height: 36rpx;
+  }
+
+  &__result-value,
+  &__sentence-text {
+    margin: 8rpx 0 14rpx;
+    color: @gy1;
+    font-size: 25rpx;
+    font-weight: 650;
+    line-height: 38rpx;
+    word-break: break-all;
+  }
+
+  &__success {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    color: @brand7-active;
+    font-size: 24rpx;
+    font-weight: 700;
+    line-height: 34rpx;
+    word-break: break-all;
+  }
+}

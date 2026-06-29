@@ -10,6 +10,7 @@ const COMMON_VOICE_LIST_URL = '/api/ai-voice/common-list';
 const VIDEO_TEMPLATE_URL = '/api/shanjian/video-templates';
 const COVER_TEMPLATE_URL = '/api/shanjian/cover-templates';
 const MATERIAL_LIST_URL = '/api/material/list';
+const MUSIC_LIST_URL = '/api/music/generated';
 const SELECT_RESULT_KEY = 'mix_video_selected_option';
 const MATERIAL_SELECTION_DRAFT_KEY = 'mix_video_material_selection_draft';
 const PAGE_SIZE = 50;
@@ -134,6 +135,14 @@ const PAGE_CONFIG = {
     endpoint: MATERIAL_LIST_URL,
     icon: 'image',
     viewType: 'material',
+  },
+  music: {
+    title: '选择背景音乐',
+    desc: '选择你制作完成的 AI 音乐作为视频背景音乐',
+    emptyText: '暂无可用音乐',
+    endpoint: MUSIC_LIST_URL,
+    icon: 'music',
+    viewType: 'voice',
   },
 };
 
@@ -331,6 +340,8 @@ const getApiList = (response = {}) => {
   if (Array.isArray(payload.video_templates)) return payload.video_templates;
   if (Array.isArray(payload.cover_templates)) return payload.cover_templates;
   if (Array.isArray(payload.materials)) return payload.materials;
+  if (Array.isArray(payload.generated_music)) return payload.generated_music;
+  if (Array.isArray(payload.generatedMusic)) return payload.generatedMusic;
   if (Array.isArray(payload.data)) return payload.data;
 
   return [];
@@ -557,6 +568,43 @@ const getMaterialPreviewMeta = (item = {}) => {
   };
 };
 
+const getMusicAudioUrl = (item = {}) => {
+  const related = item.related || {};
+  const resultUrls = item.result_urls || item.resultUrls || related.result_urls || related.resultUrls || [];
+
+  return formatApiUrl(
+    item.download_audio_url ||
+      item.downloadAudioUrl ||
+      item.final_audio_url ||
+      item.finalAudioUrl ||
+      item.music_url ||
+      item.musicUrl ||
+      item.audio_url ||
+      item.audioUrl ||
+      item.url ||
+      item.file_url ||
+      item.fileUrl ||
+      related.download_audio_url ||
+      related.downloadAudioUrl ||
+      related.final_audio_url ||
+      related.finalAudioUrl ||
+      related.music_url ||
+      related.musicUrl ||
+      related.audio_url ||
+      related.audioUrl ||
+      related.url ||
+      (Array.isArray(resultUrls) ? resultUrls[0] : ''),
+  );
+};
+
+const getMusicCoverUrl = (item = {}) => {
+  const related = item.related || {};
+
+  return formatApiUrl(item.image_url || item.imageUrl || item.cover_url || item.coverUrl || related.image_url || related.imageUrl);
+};
+
+const formatMusicDuration = (value) => formatDuration(Number(value) || 0);
+
 const getVoiceSpeedRatio = (item = {}) => {
   const value = Number(
     item.speedRatio ||
@@ -671,6 +719,23 @@ const mapMaterialOption = (item, index) => {
     materialType: type,
     duration,
     durationText: formatDuration(duration),
+  };
+};
+
+const mapMusicOption = (item, index) => {
+  const music = item || {};
+  const related = music.related || {};
+  const audioUrl = getMusicAudioUrl(music);
+  const durationText = formatMusicDuration(music.duration || related.duration);
+
+  return {
+    id: getOptionId(music) || getText(music.task_id || music.taskId || related.task_id || related.taskId) || audioUrl || `music-${index}`,
+    title: getText(music.title || related.title || music.name || related.name) || `AI 音乐 ${index + 1}`,
+    desc: [durationText, getText(music.prompt || related.prompt || music.description || related.description)].filter(Boolean).join(' · '),
+    previewUrl: getMusicCoverUrl(music),
+    url: audioUrl,
+    audioUrl,
+    durationText,
   };
 };
 
@@ -1015,6 +1080,14 @@ Page({
       };
     }
 
+    if (type === 'music') {
+      return {
+        page,
+        page_size: PAGE_SIZE,
+        status: 'succeeded',
+      };
+    }
+
     if (type === 'material') {
       const params = {
         page,
@@ -1043,6 +1116,7 @@ Page({
     if (type === 'voice') return mapVoiceOption(item, index, source);
     if (type === 'videoTemplate') return mapTemplateOption(item, index, '视频包装模板');
     if (type === 'material') return mapMaterialOption(item, index);
+    if (type === 'music') return mapMusicOption(item, index);
 
     return mapTemplateOption(item, index, '视频封面模板');
   },
@@ -1071,6 +1145,11 @@ Page({
 
       return source === RESOURCE_SOURCE_COMMON ? Boolean(getOptionId(item)) : false;
     }
+    if (type === 'music') {
+      const status = getItemStatus(item);
+
+      return Boolean(getMusicAudioUrl(item)) && (!status || isCompletedItem(item));
+    }
 
     return true;
   },
@@ -1092,6 +1171,9 @@ Page({
       previewUrl: option.previewUrl,
       coverUrl: option.coverUrl || '',
       speedRatio: option.speedRatio || 1,
+      url: option.url || option.audioUrl || '',
+      audioUrl: option.audioUrl || option.url || '',
+      desc: option.desc || '',
     });
     wx.navigateBack();
   },

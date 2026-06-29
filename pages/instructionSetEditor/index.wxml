@@ -34,6 +34,24 @@
 
     <view class="instruction-editor__field">
       <view class="instruction-editor__label-row">
+        <text class="instruction-editor__label">类型</text>
+        <text class="instruction-editor__required">必填</text>
+      </view>
+      <view class="instruction-editor__type-row">
+        <view
+          wx:for="{{typeOptions}}"
+          wx:key="value"
+          class="instruction-editor__type-chip {{type === item.value ? 'instruction-editor__type-chip--active' : ''}}"
+          data-type="{{item.value}}"
+          bind:tap="onTypeSelect"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </view>
+
+    <view class="instruction-editor__field">
+      <view class="instruction-editor__label-row">
         <text class="instruction-editor__label">简介</text>
         <text class="instruction-editor__optional">选填</text>
       </view>
@@ -57,13 +75,13 @@
       <textarea
         class="instruction-editor__textarea"
         value="{{instructions}}"
-        maxlength="2000"
+        maxlength="5000"
         placeholder="写清楚角色、目标、表达风格、输出结构和需要避免的内容"
         placeholder-class="instruction-editor__placeholder"
         bindinput="onInstructionsInput"
       />
       <view class="instruction-editor__tip"> 建议包含：你是谁、为谁创作、如何表达、最终输出什么 </view>
-      <view class="instruction-editor__counter">{{instructions.length}}/2000</view>
+      <view class="instruction-editor__counter">{{instructions.length}}/5000</view>
     </view>
 
     <view class="instruction-editor__field">

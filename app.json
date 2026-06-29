@@ -59,6 +59,28 @@
       ]
     },
     {
+      "root": "pages/musicGenerated",
+      "name": "musicGenerated",
+      "pages": [
+        "index",
+        "detail"
+      ]
+    },
+    {
+      "root": "pages/musicProduction",
+      "name": "musicProduction",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/musicVoiceCreate",
+      "name": "musicVoiceCreate",
+      "pages": [
+        "index"
+      ]
+    },
+    {
       "root": "pages/imageDigitalHuman",
       "name": "imageDigitalHuman",
       "pages": [
@@ -154,7 +176,8 @@
       "name": "setting",
       "pages": [
         "index",
-        "agreement"
+        "agreement",
+        "voiceprintAgreement"
       ]
     }
   ],
@@ -169,7 +192,7 @@
       "desc": "用于录制数字人形象视频和授权视频"
     },
     "scope.record": {
-      "desc": "用于录制语音并识别成视频文案"
+      "desc": "用于录制语音、声音训练和生成克隆声音"
     },
     "scope.writePhotosAlbum": {
       "desc": "用于保存制作完成的视频到本地相册"

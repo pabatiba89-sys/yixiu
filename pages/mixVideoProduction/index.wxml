@@ -340,6 +340,22 @@
             />
             <t-icon name="chevron-right" size="32rpx" color="#7c8d92" />
           </view>
+
+          <view
+            class="mix-video__select-row"
+            hover-class="mix-video__select-row--hover"
+            data-type="music"
+            bind:tap="openSelect"
+          >
+            <view class="mix-video__select-icon">
+              <t-icon name="music" size="34rpx" color="#12d6ad" />
+            </view>
+            <view class="mix-video__select-body">
+              <view class="mix-video__select-title">背景音乐</view>
+              <view class="mix-video__select-value">{{selectedMusicName || '可选择我制作的音乐'}}</view>
+            </view>
+            <t-icon name="chevron-right" size="32rpx" color="#7c8d92" />
+          </view>
         </view>
       </view>
 
@@ -604,7 +620,23 @@
     </scroll-view>
 
     <view class="mix-video-publish__section-title">发布时间</view>
-    <view class="mix-video-publish__time-grid">
+    <view class="mix-video-publish__mode">
+      <view
+        class="mix-video-publish__mode-item {{publishMode === 'scheduled' ? 'is-active' : ''}}"
+        data-mode="scheduled"
+        catchtap="selectPublishMode"
+      >
+        定时发布
+      </view>
+      <view
+        class="mix-video-publish__mode-item {{publishMode === 'now' ? 'is-active' : ''}}"
+        data-mode="now"
+        catchtap="selectPublishMode"
+      >
+        立即发布
+      </view>
+    </view>
+    <view wx:if="{{publishMode === 'scheduled'}}" class="mix-video-publish__time-grid">
       <picker mode="date" value="{{publishDate}}" start="{{publishDate}}" bindchange="onPublishDateChange">
         <view class="mix-video-publish__time-card" hover-class="mix-video-publish__time-card--hover">
           <view class="mix-video-publish__time-label">日期</view>
@@ -628,7 +660,7 @@
         theme="primary"
         block
         loading="{{isPublishingVideo}}"
-        disabled="{{!selectedPublishAccountId || !selectedPublishAccount || !publishDate || !publishTime || isPublishingVideo || isLoadingPublishAccounts}}"
+        disabled="{{!selectedPublishAccountId || !selectedPublishAccount || (publishMode !== 'now' && (!publishDate || !publishTime)) || isPublishingVideo || isLoadingPublishAccounts}}"
         bind:tap="publishDetailVideo"
       >
         确认发布

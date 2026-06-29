@@ -4,6 +4,7 @@ import request from '~/api/request';
 const HOTLIST_API = '/api/hotlist/list';
 const MEDIA_HOTLIST_API = '/api/hotlist/search';
 const SCRIPT_FLOW_STORAGE_KEY = 'hot_topic_script_flow';
+const HOME_ENTRY_VIEW_STORAGE_KEY = 'home_hot_tracking_entry_view';
 const HOME_SHARE_PATH = '/pages/hotTracking/index';
 const HOME_SHARE_IMAGE = '/static/home/swiper0.png';
 const DEFAULT_VIEW = 'aggregate';
@@ -24,7 +25,7 @@ const MEDIA_SOURCE_CONFIG = {
   抖音: '🎵',
   B站: '📺',
   微博: '📣',
-  百度文娱: '🎬',
+  百度: '🎬',
   头条新闻: '📰',
   腾讯新闻: '📱',
   纽约时报: '🌎',
@@ -48,11 +49,7 @@ const CATEGORY_CONFIG = {
     icon: '💹',
     aliases: ['finance', '财经', '糖果梦财经'],
   },
-  entertainment: {
-    label: '娱乐',
-    icon: '🎬',
-    aliases: ['entertainment', '娱乐', '糖果梦娱乐'],
-  },
+ 
 
   livelihood: {
     label: '民生',
@@ -78,6 +75,11 @@ const CATEGORY_CONFIG = {
     label: '游戏',
     icon: '🎮',
     aliases: ['game', '游戏', '糖果梦游戏'],
+  },
+  entertainment: {
+    label: '媒体',
+    icon: '🎬',
+    aliases: ['entertainment', '媒体', '糖果梦娱乐'],
   },
 };
 
@@ -385,6 +387,27 @@ Page({
     }
 
     await this.loadHotBoards(initialCategory);
+  },
+
+  async onShow() {
+    const entryView = getText(wx.getStorageSync(HOME_ENTRY_VIEW_STORAGE_KEY));
+
+    if (!entryView) return;
+
+    wx.removeStorageSync(HOME_ENTRY_VIEW_STORAGE_KEY);
+
+    const activeView = entryView === MEDIA_VIEW ? MEDIA_VIEW : DEFAULT_VIEW;
+
+    this.setData({ activeView });
+
+    if (activeView === MEDIA_VIEW && !this.data.mediaLoaded) {
+      await this.loadMediaBoards();
+      return;
+    }
+
+    if (activeView === DEFAULT_VIEW && !this.data.aggregateLoaded) {
+      await this.loadHotBoards(this.data.activeCategory);
+    }
   },
 
   showShareMenu() {

@@ -123,7 +123,6 @@ Page({
     nickname: '',
     isCheck: false,
     isSubmitting: false,
-    radioValue: '',
     redirectUrl: '',
   },
 
@@ -151,21 +150,9 @@ Page({
     });
   },
 
-  // 用户协议选择变更
-  onCheckChange(e) {
-    const { value } = e.detail;
-    this.setData({
-      radioValue: value,
-      isCheck: value === 'agree',
-    });
-  },
-
   toggleAgreement() {
-    const nextValue = this.data.isCheck ? '' : 'agree';
-
     this.setData({
-      radioValue: nextValue,
-      isCheck: nextValue === 'agree',
+      isCheck: !this.data.isCheck,
     });
   },
 
@@ -186,12 +173,8 @@ Page({
   async login() {
     const { avatarUrl, nickname } = this.data;
 
-    if (!avatarUrl) {
-      this.showToast('请选择头像');
-      return;
-    }
-    if (!getText(nickname)) {
-      this.showToast('请输入昵称');
+    if (!avatarUrl && !getText(nickname)) {
+      this.showToast('请填写昵称或选择头像');
       return;
     }
     if (!this.data.isCheck) {
@@ -220,15 +203,21 @@ Page({
       wx.setStorageSync('access_token', token);
       const boundPhone = getPhoneFromResponse(res) || getPhoneNumber(user);
       const phoneBound = Boolean(boundPhone);
-      const avatarRes = await this.uploadAvatar(avatarUrl);
-      const avatarData = avatarRes.data || avatarRes;
-      const avatar = formatAvatarUrl(avatarData.avatar_url || avatarData.avatarUrl || avatarData.url || avatarUrl);
+      let avatar = formatAvatarUrl(user.avatar_url || user.avatarUrl || user.avatar || '');
+
+      if (avatarUrl) {
+        const avatarRes = await this.uploadAvatar(avatarUrl);
+        const avatarData = avatarRes.data || avatarRes;
+        avatar = formatAvatarUrl(avatarData.avatar_url || avatarData.avatarUrl || avatarData.url || avatarUrl);
+      }
+
+      const displayName = getText(nickname) || getText(user.nickname || user.nickName || user.name) || '微信用户';
       await request(UPDATE_USER_URL, 'POST', {
-        nickname: getText(nickname),
+        nickname: displayName,
       });
       const storedUser = {
         ...(isPlainObject(user) ? user : {}),
-        nickname: getText(nickname),
+        nickname: displayName,
         avatar_url: avatar,
         phone_number: boundPhone,
         phone: boundPhone,

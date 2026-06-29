@@ -1,0 +1,237 @@
+<t-navbar title="音乐制作" left-arrow />
+
+<view class="music-production">
+  <view class="music-production__topbar">
+    <view class="music-production__credit">
+      <t-icon name="music" size="28rpx" color="#ffffff" />
+      <text>{{musicRemaining === null ? '...' : musicRemaining}}</text>
+    </view>
+    <view class="music-production__ai-lyrics" bind:tap="goToAiLyrics">
+      <t-icon name="edit-1" size="28rpx" color="#ffffff" />
+      <text>AI 写歌词</text>
+    </view>
+  </view>
+
+  <view class="music-production__source">
+    <view
+      class="music-production__source-item {{inputType === 'prompt' ? 'music-production__source-item--active' : ''}}"
+      data-type="prompt"
+      bind:tap="onInputTypeChange"
+    >
+      <t-icon name="tips" size="34rpx" color="#06141d" />
+      <text>描述生成</text>
+    </view>
+    <view
+      class="music-production__source-item {{inputType === 'lyrics' && !selectedVoiceId ? 'music-production__source-item--active' : ''}}"
+      data-type="lyrics"
+      bind:tap="onInputTypeChange"
+    >
+      <t-icon name="music-rectangle-add" size="34rpx" color="#06141d" />
+      <text>歌词歌曲</text>
+    </view>
+    <view
+      class="music-production__source-item {{inputType === 'lyrics' && selectedVoiceId ? 'music-production__source-item--active' : ''}}"
+      bind:tap="chooseVoiceFlow"
+    >
+      <t-icon name="microphone" size="34rpx" color="#06141d" />
+      <text>我的声音</text>
+    </view>
+    <view
+      class="music-production__source-item {{inputType === 'instrumental' ? 'music-production__source-item--active' : ''}}"
+      data-type="instrumental"
+      bind:tap="onInputTypeChange"
+    >
+      <t-icon name="music" size="34rpx" color="#06141d" />
+      <text>纯音乐制作</text>
+    </view>
+  </view>
+
+  <view class="music-production__panel">
+    <view class="music-production__panel-head">
+      <view class="music-production__panel-title">
+        内容
+      </view>
+      <view class="music-production__segmented">
+        <view
+          class="music-production__segment {{inputType === 'lyrics' ? 'music-production__segment--active' : ''}}"
+          data-type="lyrics"
+          bind:tap="onInputTypeChange"
+        >
+          写歌词
+        </view>
+        <view
+          class="music-production__segment {{inputType === 'prompt' ? 'music-production__segment--active' : ''}}"
+          data-type="prompt"
+          bind:tap="onInputTypeChange"
+        >
+          描述
+        </view>
+        <view
+          class="music-production__segment {{inputType === 'instrumental' ? 'music-production__segment--active' : ''}}"
+          data-type="instrumental"
+          bind:tap="onInputTypeChange"
+        >
+          纯音乐
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{inputType !== 'prompt'}}" class="music-production__field-label">歌曲标题</view>
+    <input
+      wx:if="{{inputType !== 'prompt'}}"
+      class="music-production__input"
+      maxlength="80"
+      placeholder="必填，例如：下班以后"
+      value="{{title}}"
+      bindinput="onTitleInput"
+    />
+
+    <block wx:if="{{inputType === 'lyrics'}}">
+      <view class="music-production__textarea music-production__textarea--lyrics">
+        <t-textarea
+          disableDefaultPadding="{{true}}"
+          indicator
+          maxlength="4500"
+          placeholder="[Verse]\n在这里写下歌词，一句一行\n\n[Chorus]\n副歌可以更抓耳"
+          value="{{lyrics}}"
+          bind:change="onLyricsChange"
+        />
+      </view>
+      <view class="music-production__section-tools">
+        <view
+          wx:for="{{sectionTags}}"
+          wx:key="tag"
+          class="music-production__tag"
+          data-tag="{{item.tag}}"
+          bind:tap="appendLyricTag"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </block>
+
+    <block wx:elif="{{inputType === 'prompt'}}">
+      <view class="music-production__textarea">
+        <t-textarea
+          disableDefaultPadding="{{true}}"
+          indicator
+          maxlength="500"
+          placeholder="描述你想要的歌。比如：一首温柔的华语流行歌，关于夜晚下班路上的释怀，女声，副歌要有记忆点。"
+          value="{{prompt}}"
+          bind:change="onPromptChange"
+        />
+      </view>
+      <view class="music-production__quick-row">
+        <view
+          wx:for="{{promptIdeas}}"
+          wx:key="text"
+          class="music-production__quick-chip"
+          data-text="{{item.text}}"
+          bind:tap="usePromptIdea"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="music-production__textarea">
+        <t-textarea
+          disableDefaultPadding="{{true}}"
+          indicator
+          maxlength="500"
+          placeholder="可选：描述纯音乐的画面、节奏、乐器和情绪起伏"
+          value="{{prompt}}"
+          bind:change="onPromptChange"
+        />
+      </view>
+    </block>
+  </view>
+
+  <view wx:if="{{inputType !== 'prompt'}}" class="music-production__panel">
+    <view class="music-production__panel-head">
+      <view class="music-production__panel-title">
+        风格
+      </view>
+    </view>
+    <view class="music-production__style-input">
+      <view class="music-production__style-selected">{{selectedStyleLabel}}</view>
+      <t-textarea
+        disableDefaultPadding="{{true}}"
+        indicator
+        maxlength="500"
+        placeholder="可补充乐器、节奏、语言、人声质感，例如：钢琴、木吉他、女声、慢板"
+        value="{{customStyle}}"
+        bind:change="onCustomStyleChange"
+      />
+    </view>
+    <view class="music-production__style-row">
+      <view
+        wx:for="{{stylePresets}}"
+        wx:key="key"
+        class="music-production__style-chip {{selectedStyleKey === item.key ? 'music-production__style-chip--active' : ''}}"
+        data-key="{{item.key}}"
+        bind:tap="selectStyle"
+      >
+        {{item.label}}
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{inputType !== 'prompt'}}" class="music-production__panel">
+    <view class="music-production__panel-title">
+      声音
+    </view>
+    <view wx:if="{{inputType !== 'instrumental'}}" class="music-production__voice-row">
+      <view class="music-production__choice {{!selectedVoiceId ? 'music-production__choice--active' : ''}}" bind:tap="clearVoice">
+        默认声音
+      </view>
+      <view
+        wx:for="{{voiceList}}"
+        wx:key="id"
+        class="music-production__choice {{selectedVoiceId === item.voiceId ? 'music-production__choice--active' : ''}}"
+        data-voice-id="{{item.voiceId}}"
+        bind:tap="selectVoice"
+      >
+        {{item.name}}
+      </view>
+      <view class="music-production__choice music-production__choice--add" bind:tap="goToVoiceCreate">添加声音</view>
+    </view>
+    <view wx:else class="music-production__prompt-tip">纯音乐不会使用人声或自建音色。</view>
+
+    <view wx:if="{{inputType !== 'instrumental'}}" class="music-production__field-label">人声性别</view>
+    <view wx:if="{{inputType !== 'instrumental'}}" class="music-production__chip-row">
+      <view
+        wx:for="{{vocalOptions}}"
+        wx:key="value"
+        class="music-production__choice {{vocalGender === item.value ? 'music-production__choice--active' : ''}}"
+        data-value="{{item.value}}"
+        bind:tap="selectVocal"
+      >
+        {{item.label}}
+      </view>
+    </view>
+
+    <view class="music-production__field-label">排除风格</view>
+    <input
+      class="music-production__input"
+      maxlength="120"
+      placeholder="可选，例如：低清、人声失真、噪声"
+      value="{{negativeTags}}"
+      bindinput="onNegativeTagsInput"
+    />
+  </view>
+</view>
+
+<view class="music-production-submit">
+  <t-button
+    block
+    disabled="{{!canGenerate || isSubmitting}}"
+    loading="{{isSubmitting}}"
+    size="large"
+    theme="primary"
+    bind:tap="submitMusic"
+  >
+    {{isSubmitting ? '正在提交生成' : 'Create'}}
+  </t-button>
+</view>

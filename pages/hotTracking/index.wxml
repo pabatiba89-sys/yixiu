@@ -9,7 +9,10 @@
     <view class="hot-home__shell">
       <view class="hot-home__nav">
         <view class="hot-home__nav-title-row">
-          <view class="hot-home__nav-title">热点跟踪</view>
+          <view class="hot-home__nav-title-wrap">
+            <view class="hot-home__nav-title">热点跟踪</view>
+            <view class="hot-home__nav-kicker">Hot Trends</view>
+          </view>
           <view class="hot-home__nav-badge">
             {{activeView === 'media' ? activeMediaSourceLabel : activeCategoryLabel}}
           </view>

@@ -1,97 +1,173 @@
 .login {
   min-height: 100vh;
   overflow-y: auto;
-  background: linear-gradient(180deg, rgba(231, 251, 242, 0.72) 0, rgba(245, 246, 244, 0) 420rpx), #eef8f7;
+  background:
+    radial-gradient(circle at 88% 120rpx, rgba(18, 214, 173, 0.32) 0, rgba(18, 214, 173, 0) 260rpx),
+    linear-gradient(160deg, #06141d 0, #07322f 42%, #eef8f7 42.2%, #eef8f7 100%);
 
   &__hero {
-    padding: 88rpx 40rpx 118rpx;
+    position: relative;
+    padding: 92rpx 40rpx 126rpx;
     background: transparent;
     box-sizing: border-box;
   }
 
   &__logo {
-    width: 56rpx;
-    height: 56rpx;
+    width: 52rpx;
+    height: 52rpx;
+    border-radius: 14rpx;
+    box-shadow: 0 12rpx 32rpx rgba(18, 214, 173, 0.22);
   }
 
   &__brand-row {
     display: flex;
     align-items: center;
-    gap: 16rpx;
-    margin-bottom: 44rpx;
+    gap: 18rpx;
+    margin-bottom: 50rpx;
   }
 
   &__brand-name {
-    color: #06141d;
-    font-size: 30rpx;
+    color: #ffffff;
+    font-size: 32rpx;
     font-weight: 650;
-    line-height: 44rpx;
+    line-height: 40rpx;
+  }
+
+  &__brand-sub {
+    margin-top: 2rpx;
+    color: rgba(221, 251, 244, 0.72);
+    font-size: 18rpx;
+    font-weight: 700;
+    letter-spacing: 3rpx;
+    line-height: 28rpx;
   }
 
   &__title {
-    max-width: 560rpx;
-    color: #06141d;
-    font-size: 54rpx;
+    max-width: 620rpx;
+    color: #ffffff;
+    font-size: 56rpx;
     font-weight: 650;
     line-height: 72rpx;
   }
 
   &__desc {
-    max-width: 600rpx;
-    margin-top: 24rpx;
-    color: #51646b;
+    max-width: 610rpx;
+    margin-top: 22rpx;
+    color: rgba(238, 248, 247, 0.78);
     font-size: 28rpx;
-    line-height: 44rpx;
+    line-height: 42rpx;
   }
 
-  &__tag-row {
-    display: flex;
-    gap: 16rpx;
-    margin-top: 36rpx;
+  &__capability {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14rpx;
+    margin-top: 42rpx;
   }
 
-  &__tag {
-    height: 48rpx;
-    padding: 0 18rpx;
-    border: 1rpx solid rgba(18, 214, 173, 0.18);
-    border-radius: 999rpx;
-    background: #ddfbf4;
-    color: #00a884;
+  &__capability-item {
+    min-height: 104rpx;
+    padding: 18rpx 16rpx;
+    border: 1rpx solid rgba(255, 255, 255, 0.14);
+    border-radius: 24rpx;
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.12);
+    box-sizing: border-box;
+  }
+
+  &__capability-value {
+    color: #ddfbf4;
+    font-size: 30rpx;
+    font-weight: 750;
+    line-height: 38rpx;
+  }
+
+  &__capability-label {
+    margin-top: 8rpx;
+    color: rgba(238, 248, 247, 0.72);
     font-size: 22rpx;
-    line-height: 48rpx;
+    font-weight: 600;
+    line-height: 30rpx;
   }
 
   &__content {
-    margin-top: -70rpx;
-    padding: 0 32rpx 64rpx;
+    margin-top: -78rpx;
+    padding: 0 32rpx 56rpx;
     box-sizing: border-box;
   }
 
   &__panel {
-    padding: 36rpx 32rpx 32rpx;
-    border: 1rpx solid rgba(7, 42, 48, 0.06);
-    border-radius: 32rpx;
-    background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 18rpx 50rpx rgba(7, 42, 48, 0.08);
+    padding: 34rpx 30rpx 32rpx;
+    border: 1rpx solid rgba(255, 255, 255, 0.8);
+    border-radius: 34rpx;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow:
+      0 28rpx 70rpx rgba(7, 42, 48, 0.18),
+      inset 0 2rpx 0 rgba(255, 255, 255, 0.96);
     box-sizing: border-box;
   }
 
+  &__panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20rpx;
+    margin-bottom: 26rpx;
+  }
+
   &__panel-title {
-    margin-bottom: 28rpx;
     color: #06141d;
     font-size: 32rpx;
     font-weight: 650;
     line-height: 48rpx;
   }
 
+  &__panel-desc {
+    margin-top: 4rpx;
+    color: #7c8d92;
+    font-size: 23rpx;
+    line-height: 34rpx;
+  }
+
+  &__status-pill {
+    flex: 0 0 auto;
+    height: 42rpx;
+    padding: 0 16rpx;
+    border-radius: 999rpx;
+    background: #ddfbf4;
+    color: #00a884;
+    font-size: 22rpx;
+    font-weight: 700;
+    line-height: 42rpx;
+  }
+
   &__profile-row {
     display: flex;
     align-items: center;
-    gap: 24rpx;
-    padding: 24rpx;
-    border: 1rpx solid #d8e8e6;
+    gap: 20rpx;
+    min-height: 118rpx;
+    padding: 18rpx 20rpx;
+    border: 1rpx solid rgba(7, 42, 48, 0.08);
     border-radius: 24rpx;
-    background: #f4fbfa;
+    background: linear-gradient(145deg, rgba(250, 253, 252, 0.98), rgba(235, 252, 248, 0.9)), #ffffff;
+    box-sizing: border-box;
+  }
+
+  &__avatar-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 84rpx;
+    height: 84rpx;
+    margin: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: #e9f6f4;
+    overflow: hidden;
+    flex: 0 0 auto;
+    &::after {
+      border: 0;
+    }
   }
 
   &__profile-text {
@@ -101,70 +177,47 @@
 
   &__profile-title {
     color: #06141d;
-    font-size: 28rpx;
-    font-weight: 650;
-    line-height: 42rpx;
-  }
-
-  &__profile-note {
-    margin-top: 4rpx;
-    color: #7c8d92;
     font-size: 24rpx;
-    line-height: 36rpx;
-  }
-
-  &__avatar-button {
-    width: 112rpx;
-    height: 112rpx;
-    margin: 0;
-    padding: 0;
-    border-radius: 56rpx;
-    background: #e9f6f4;
-    overflow: hidden;
-
-    &::after {
-      border: 0;
-    }
+    font-weight: 650;
+    line-height: 34rpx;
   }
 
   &__avatar,
   &__avatar-placeholder {
-    width: 112rpx;
-    height: 112rpx;
+    width: 84rpx;
+    height: 84rpx;
   }
 
   &__avatar-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: #8b95a5;
     font-size: 24rpx;
-    line-height: 112rpx;
+    line-height: 84rpx;
     text-align: center;
-  }
-
-  &__field {
-    margin-top: 24rpx;
-    padding: 20rpx 24rpx;
-    border: 1rpx solid #d8e8e6;
-    border-radius: 24rpx;
-    background: #f4fbfa;
-  }
-
-  &__field-label {
-    margin-bottom: 4rpx;
-    color: #7c8d92;
-    font-size: 24rpx;
-    line-height: 36rpx;
   }
 
   &__agreement {
     display: flex;
     align-items: flex-start;
-    gap: 8rpx;
-    margin-top: 24rpx;
+    gap: 10rpx;
+    margin-top: 22rpx;
+    padding: 20rpx;
+    border: 1rpx solid rgba(7, 42, 48, 0.08);
+    border-radius: 22rpx;
+    background: #f8fcfb;
+    box-sizing: border-box;
+  }
+
+  &__agreement--checked {
+    border-color: rgba(18, 214, 173, 0.3);
+    background: #effcf8;
   }
 
   &__agreement-text {
     flex: 1;
-    color: #687066;
+    color: #51646b;
     font-size: 24rpx;
     line-height: 40rpx;
   }
@@ -175,24 +228,42 @@
   }
 
   &__button {
-    margin-top: 32rpx;
+    margin-top: 24rpx;
   }
 
-  // 覆盖组件样式
-  .radio-class {
-    --td-radio-icon-size: 32rpx;
-    --td-radio-label-line-height: 40rpx;
-
+  &__secure-note {
+    display: flex;
     align-items: center;
+    justify-content: center;
+    gap: 8rpx;
+    margin-top: 20rpx;
+    color: #6c7c80;
+    font-size: 22rpx;
+    line-height: 32rpx;
   }
 
-  .radio-class-icon {
-    margin-top: 0 !important;
+  &__footer {
+    padding: 32rpx 0 0;
+    color: rgba(81, 100, 107, 0.72);
+    text-align: center;
   }
 
-  .radio-class-label {
-    margin-left: 8rpx !important;
-    font-size: 24rpx !important;
-    line-height: 40rpx !important;
+  &__footer-brand {
+    font-size: 22rpx;
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    line-height: 32rpx;
+  }
+
+  &__footer-desc {
+    margin-top: 6rpx;
+    font-size: 22rpx;
+    line-height: 32rpx;
+  }
+
+  .t-input {
+    --td-input-bg-color: transparent;
+    --td-input-vertical-padding: 0;
+    --td-input-placeholder-text-color: #9aa8ab;
   }
 }

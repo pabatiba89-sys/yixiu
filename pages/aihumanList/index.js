@@ -146,8 +146,8 @@ const formatDateValue = (date) =>
 
 const formatTimeValue = (date) => `${padDateValue(date.getHours())}:${padDateValue(date.getMinutes())}`;
 
-const getDefaultPublishSchedule = () => {
-  const date = new Date(Date.now() + DEFAULT_PUBLISH_DELAY_MINUTES * 60 * 1000);
+const getDefaultPublishSchedule = (delayMinutes = DEFAULT_PUBLISH_DELAY_MINUTES) => {
+  const date = new Date(Date.now() + delayMinutes * 60 * 1000);
 
   return {
     publishDate: formatDateValue(date),
@@ -1263,6 +1263,7 @@ Page({
     publishAccounts: [],
     selectedPublishAccountId: '',
     selectedPublishAccount: '',
+    publishMode: 'scheduled',
     publishDate: '',
     publishTime: '',
     pendingPublishVideoId: '',
@@ -1814,12 +1815,16 @@ Page({
       return;
     }
 
-    this.setData({
-      title: '视频详情',
-      mode: 'detail',
-      detailItem: item,
+    const videoId = getText(item.publishId || item.id || item.taskId);
+    const query = [];
+
+    if (videoId) query.push(`id=${encodeURIComponent(videoId)}`);
+    if (item.taskId) query.push(`taskId=${encodeURIComponent(item.taskId)}`);
+    if (item.title) query.push(`title=${encodeURIComponent(item.title)}`);
+
+    wx.navigateTo({
+      url: `/pages/aihumanList/detail${query.length ? `?${query.join('&')}` : ''}`,
     });
-    this.loadVideoDetail(item);
   },
 
   async continueVideoDraft(item = {}) {
@@ -2135,6 +2140,7 @@ Page({
       publishAccounts: [],
       selectedPublishAccountId: '',
       selectedPublishAccount: '',
+      publishMode: 'scheduled',
       publishDate: schedule.publishDate,
       publishTime: schedule.publishTime,
       pendingPublishVideoId: videoId,
@@ -2363,13 +2369,25 @@ Page({
     });
   },
 
+  selectPublishMode(e) {
+    const mode = getText(e.currentTarget.dataset.mode);
+
+    this.setData({
+      publishMode: mode === 'now' ? 'now' : 'scheduled',
+    });
+  },
+
   onPublishDateChange(e) {
+    if (this.data.publishMode === 'now') return;
+
     this.setData({
       publishDate: getText(e.detail.value),
     });
   },
 
   onPublishTimeChange(e) {
+    if (this.data.publishMode === 'now') return;
+
     this.setData({
       publishTime: getText(e.detail.value),
     });
@@ -2381,7 +2399,11 @@ Page({
     const videoId = getText(this.data.pendingPublishVideoId);
     const accountId = getText(this.data.selectedPublishAccountId);
     const accountName = getText(this.data.selectedPublishAccount);
-    const publishTime = buildPublishTime(this.data.publishDate, this.data.publishTime);
+    const isPublishNow = this.data.publishMode === 'now';
+    const nowSchedule = isPublishNow ? getDefaultPublishSchedule(0) : {};
+    const publishDate = isPublishNow ? nowSchedule.publishDate : this.data.publishDate;
+    const publishTimeValue = isPublishNow ? nowSchedule.publishTime : this.data.publishTime;
+    const publishTime = buildPublishTime(publishDate, publishTimeValue);
 
     if (!videoId) {
       this.showToast('视频 ID 不存在');
@@ -2391,7 +2413,7 @@ Page({
       this.showToast('请选择发布账号');
       return;
     }
-    if (!getText(this.data.publishDate) || !getText(this.data.publishTime)) {
+    if (!isPublishNow && (!getText(this.data.publishDate) || !getText(this.data.publishTime))) {
       this.showToast('请选择发布时间');
       return;
     }
@@ -2415,6 +2437,8 @@ Page({
         accountName,
         publish_time: publishTime,
         publishTime,
+        publish_now: isPublishNow,
+        publishNow: isPublishNow,
       });
       this.setData({
         publishPanelVisible: false,

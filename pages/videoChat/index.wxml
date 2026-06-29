@@ -3,13 +3,14 @@
 <view class="video-chat">
   <view class="video-chat__header">
     <view class="video-chat__title">{{title}}</view>
+    <view wx:if="{{instructionSetTypeLabel}}" class="video-chat__type">{{instructionSetTypeLabel}}</view>
     <view wx:if="{{flowTopic}}" class="video-chat__flow-topic">热点：{{flowTopic}}</view>
     <view wx:if="{{!instructionSetId && !instructionSetTitle}}" class="video-chat__desc">
-      输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案
+      {{pageDesc}}
     </view>
     <view class="video-chat__ai-notice">
       <view class="video-chat__ai-badge">人工智能生成</view>
-      <view class="video-chat__ai-text">本页文案由人工智能辅助生成，请结合实际业务核验后使用</view>
+      <view class="video-chat__ai-text">{{aiNoticeText}}</view>
     </view>
     <view wx:if="{{instructionSetDesc || instructionSetFeatures.length}}" class="video-chat__agent-context">
       <view class="video-chat__agent-context-head">
@@ -77,6 +78,15 @@
             </view>
             <view wx:if="{{item.role === 'assistant' && item.canMake}}" class="video-chat__make-actions">
               <view
+                wx:if="{{isMusicInstructionSet}}"
+                data-index="{{index}}"
+                class="video-chat__make-action video-chat__make-action--music"
+                bind:tap="goMakeMusic"
+              >
+                去歌曲制作
+              </view>
+              <view
+                wx:else
                 data-index="{{index}}"
                 data-production-type="mix"
                 class="video-chat__make-action"
@@ -85,6 +95,7 @@
                 混剪制作
               </view>
               <view
+                wx:if="{{!isMusicInstructionSet}}"
                 data-index="{{index}}"
                 data-production-type="oral"
                 class="video-chat__make-action video-chat__make-action--oral"

@@ -434,7 +434,23 @@
     </scroll-view>
 
     <view class="aihuman-publish__section-title">发布时间</view>
-    <view class="aihuman-publish__time-grid">
+    <view class="aihuman-publish__mode">
+      <view
+        class="aihuman-publish__mode-item {{publishMode === 'scheduled' ? 'is-active' : ''}}"
+        data-mode="scheduled"
+        catchtap="selectPublishMode"
+      >
+        定时发布
+      </view>
+      <view
+        class="aihuman-publish__mode-item {{publishMode === 'now' ? 'is-active' : ''}}"
+        data-mode="now"
+        catchtap="selectPublishMode"
+      >
+        立即发布
+      </view>
+    </view>
+    <view wx:if="{{publishMode === 'scheduled'}}" class="aihuman-publish__time-grid">
       <picker mode="date" value="{{publishDate}}" start="{{publishDate}}" bindchange="onPublishDateChange">
         <view class="aihuman-publish__time-card">
           <view class="aihuman-publish__time-label">日期</view>
@@ -458,7 +474,7 @@
         theme="primary"
         block
         loading="{{isPublishingVideo}}"
-        disabled="{{!selectedPublishAccountId || !selectedPublishAccount || !publishDate || !publishTime || isPublishingVideo || isLoadingPublishAccounts}}"
+        disabled="{{!selectedPublishAccountId || !selectedPublishAccount || (publishMode !== 'now' && (!publishDate || !publishTime)) || isPublishingVideo || isLoadingPublishAccounts}}"
         bind:tap="publishDetailVideo"
       >
         确认发布

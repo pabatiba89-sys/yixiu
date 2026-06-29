@@ -8,18 +8,24 @@ const TRIAL_CONTACT_STORAGE_KEY = 'pending_trial_benefit_contact';
 const TRIAL_CONTACT_PATH = '/pages/home/index?trialApply=1';
 const TRIAL_CONTACT_TITLE = '体验权益申请｜1个数字人、1个声音、3条视频';
 const TRIAL_CONTACT_SESSION = 'trial_benefit_apply|digital_human=1|voice=1|video=3';
+const HOT_TRACKING_ENTRY_VIEW_KEY = 'home_hot_tracking_entry_view';
 const PHONE_REFRESH_RETRY_DELAYS = [0, 500, 1200];
 
 const NAVIGATION = {
   hotTracking: '/pages/hotTracking/index',
+  message: '/pages/message/index',
   aihumanCreate: '/pages/aihumanCreate/index',
   digitalHuman: '/pages/digitalHuman/index',
+  imageGeneration: '/pages/imageGeneration/index',
+  musicGenerated: '/pages/musicGenerated/index',
   videoManager: '/pages/aihumanList/index?type=video',
   humanManager: '/pages/aihumanList/index?type=human',
   voiceManager: '/pages/aihumanList/index?type=voice',
   materialManager: '/pages/materialManagement/index',
   videoPackaging: '/pages/videoPackaging/index',
   coverPackaging: '/pages/coverPackaging/index',
+  mixVideoProduction: '/pages/mixVideoProduction/index',
+  packageSetting: '/pages/packageSetting/index',
   planPurchase: '/pages/planPurchase/index',
 };
 
@@ -249,7 +255,7 @@ Page({
     brandStories: [
       {
         title: '通勤路上，抓住热点',
-        desc: '刷到趋势、同行案例或客户问题，先用亿秀系统生成选题和脚本。',
+        desc: '刷到趋势、同行案例或客户问题，先用亿秀(喀理)系统生成选题和脚本。',
         image: '/static/home/card0.png',
       },
       {
@@ -264,12 +270,83 @@ Page({
       },
     ],
     assetActions: [
-      { title: '形象训练', desc: '录制或上传数字人形象', icon: 'user-avatar', url: NAVIGATION.aihumanCreate },
-      { title: '形象管理', desc: '查看训练结果', icon: 'user', url: NAVIGATION.humanManager },
-      { title: '声音管理', desc: '管理克隆音色', icon: 'sound', url: NAVIGATION.voiceManager },
-      { title: '素材管理', desc: '上传图片/视频素材', icon: 'folder', url: NAVIGATION.materialManager },
-      { title: '视频包装', desc: '选择画面包装模板', icon: 'video', url: NAVIGATION.videoPackaging },
-      { title: '封面包装', desc: '配置封面视觉模板', icon: 'image', url: NAVIGATION.coverPackaging },
+      {
+        title: '数字人',
+        label: 'Avatar',
+        desc: '形象训练与状态查看',
+        image: '/static/home/ai-assets/digital-human.png',
+        color: '#0aa86f',
+        url: NAVIGATION.humanManager,
+      },
+      {
+        title: '智能图片',
+        label: 'Image',
+        desc: 'AI 场景图片',
+        image: '/static/home/ai-assets/ai-image.png',
+        color: '#0f9faf',
+        url: NAVIGATION.imageGeneration,
+      },
+      {
+        title: '克隆声音',
+        label: 'Voice',
+        desc: '声音克隆与音色',
+        image: '/static/home/ai-assets/voice-clone.png',
+        color: '#4466f2',
+        url: NAVIGATION.voiceManager,
+      },
+      {
+        title: 'AI视频',
+        label: 'Video',
+        desc: '已生成视频记录',
+        image: '/static/home/ai-assets/ai-video.png',
+        color: '#d99119',
+        url: NAVIGATION.videoManager,
+      },
+      {
+        title: 'AI 音乐',
+        label: 'Music',
+        desc: '歌词与配乐创作',
+        icon: 'music',
+        color: '#e44d5e',
+        url: NAVIGATION.musicGenerated,
+      },
+      {
+        title: '媒体热点',
+        label: 'Media',
+        desc: '媒体热榜追踪',
+        image: '/static/home/ai-assets/media-hot.png',
+        color: '#e44d5e',
+        url: NAVIGATION.hotTracking,
+        tab: true,
+        hotView: 'media',
+      },
+      {
+        title: '热点聚合',
+        label: 'Trends',
+        desc: '全网热点聚合',
+        image: '/static/home/ai-assets/hot-aggregate.png',
+        color: '#7b5cff',
+        url: NAVIGATION.hotTracking,
+        tab: true,
+        hotView: 'aggregate',
+      },
+      {
+        title: '智能助手',
+        label: 'Agent',
+        desc: '创作页面入口',
+        image: '/static/home/ai-assets/creative-assistant.png',
+        color: '#0f9faf',
+        url: NAVIGATION.message,
+        tab: true,
+      },
+      {
+        title: '智能成片',
+        label: 'Studio',
+        desc: '素材混剪成片',
+        image: '/static/home/ai-assets/smart-video.png',
+        color: '#151914',
+        url: NAVIGATION.mixVideoProduction,
+      },
     ],
     workflowSteps: [
       { number: '01', title: '灵感进来', desc: '从热点跟踪或创作助手里确定内容方向' },
@@ -310,11 +387,15 @@ Page({
   },
 
   navigateByDataset(e) {
-    const { url, tab } = e.currentTarget.dataset;
+    const { url, tab, hotView } = e.currentTarget.dataset;
 
     if (!url) return;
 
     if (`${tab}` === '1' || tab === true) {
+      if (hotView) {
+        wx.setStorageSync(HOT_TRACKING_ENTRY_VIEW_KEY, hotView);
+      }
+
       wx.switchTab({ url });
       return;
     }
@@ -502,7 +583,7 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: '亿秀系统',
+      title: '亿秀(喀理)系统',
       path: '/pages/home/index',
       imageUrl: HOME_SHARE_IMAGE,
     };
@@ -510,7 +591,7 @@ Page({
 
   onShareTimeline() {
     return {
-      title: '亿秀系统',
+      title: '亿秀(喀理)系统',
       query: '',
       imageUrl: HOME_SHARE_IMAGE,
     };

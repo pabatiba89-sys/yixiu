@@ -2,26 +2,71 @@
 
 .plan-page {
   min-height: 100vh;
-  padding: 30rpx 28rpx 56rpx;
-  background: linear-gradient(180deg, rgba(231, 251, 242, 0.58) 0, rgba(245, 246, 244, 0) 340rpx), @bg-color;
+  padding: 28rpx 28rpx 64rpx;
+  background:
+    radial-gradient(circle at 86% 120rpx, rgba(255, 214, 107, 0.28), transparent 240rpx),
+    linear-gradient(180deg, rgba(231, 251, 242, 0.82) 0, rgba(238, 248, 247, 0.2) 430rpx),
+    @bg-color;
   box-sizing: border-box;
 
-  &__header {
-    margin-bottom: 28rpx;
+  &__hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 220rpx;
+    margin-bottom: 26rpx;
+    padding: 32rpx 30rpx;
+    overflow: hidden;
+    border-radius: 32rpx;
+    background:
+      radial-gradient(circle at 86% 18%, rgba(18, 214, 173, 0.48), transparent 30%),
+      linear-gradient(135deg, #06141d 0%, #0d766d 56%, #12d6ad 100%);
+    box-shadow: 0 24rpx 60rpx rgba(7, 42, 48, 0.16);
+    box-sizing: border-box;
+  }
+
+  &__hero-copy {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+    padding-right: 24rpx;
+  }
+
+  &__eyebrow {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 22rpx;
+    font-weight: 700;
+    line-height: 32rpx;
   }
 
   &__title {
-    color: @gy1;
-    font-size: 40rpx;
-    font-weight: 650;
-    line-height: 56rpx;
+    color: #ffffff;
+    font-size: 46rpx;
+    font-weight: 750;
+    line-height: 60rpx;
   }
 
   &__desc {
-    margin-top: 6rpx;
-    color: @gy3;
+    margin-top: 10rpx;
+    color: rgba(255, 255, 255, 0.76);
     font-size: 24rpx;
-    line-height: 36rpx;
+    line-height: 38rpx;
+  }
+
+  &__hero-icon {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 112rpx;
+    height: 112rpx;
+    border: 1rpx solid rgba(255, 255, 255, 0.28);
+    border-radius: 34rpx;
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.36);
   }
 
   &__list {
@@ -32,15 +77,34 @@
 
   &__card,
   &__state {
-    overflow: hidden;
     border: 1rpx solid rgba(7, 42, 48, 0.05);
-    border-radius: @card-radius;
+    border-radius: 32rpx;
     background: rgba(255, 255, 255, 0.92);
     box-shadow: @card-shadow;
   }
 
   &__card {
-    padding: 26rpx;
+    position: relative;
+    overflow: hidden;
+    padding: 28rpx;
+    box-sizing: border-box;
+  }
+
+  &__card::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 8rpx;
+    background: linear-gradient(90deg, @brand7-normal, @tech-cyan, @tech-gold);
+    content: '';
+  }
+
+  &__card--featured {
+    border-color: rgba(18, 214, 173, 0.36);
+    box-shadow:
+      0 28rpx 70rpx rgba(7, 42, 48, 0.13),
+      0 0 0 2rpx rgba(18, 214, 173, 0.12);
   }
 
   &__card-head {
@@ -50,65 +114,131 @@
     gap: 20rpx;
   }
 
+  &__card-copy {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    height: 42rpx;
+    margin-bottom: 14rpx;
+    padding: 0 18rpx;
+    border-radius: @pill-radius;
+    background: @brand7-light;
+    color: @brand7-active;
+    font-size: 22rpx;
+    font-weight: 700;
+    line-height: 42rpx;
+  }
+
   &__card-title {
     color: @gy1;
-    font-size: 32rpx;
-    font-weight: 650;
-    line-height: 44rpx;
+    font-size: 36rpx;
+    font-weight: 750;
+    line-height: 48rpx;
   }
 
   &__card-desc {
     margin-top: 8rpx;
     color: @gy3;
-    font-size: 24rpx;
-    line-height: 36rpx;
+    font-size: 22rpx;
+    line-height: 34rpx;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  &__price-wrap {
+    flex: 0 0 auto;
+    min-width: 150rpx;
+    text-align: right;
   }
 
   &__price {
-    color: #e34d59;
-    font-size: 34rpx;
-    font-weight: 650;
-    line-height: 44rpx;
-    flex: 0 0 auto;
+    color: @danger-color;
+    font-size: 42rpx;
+    font-weight: 800;
+    line-height: 52rpx;
+  }
+
+  &__price-note {
+    margin-top: 4rpx;
+    color: @gy3;
+    font-size: 20rpx;
+    line-height: 28rpx;
   }
 
   &__quota {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16rpx;
-    margin: 28rpx 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14rpx;
+    margin: 30rpx 0;
   }
 
   &__quota-item {
+    position: relative;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    padding: 24rpx 8rpx 20rpx;
+    min-height: 116rpx;
+    padding: 18rpx;
     border: 1rpx solid @border-color;
-    border-radius: 22rpx;
-    background: @surface-muted;
+    border-radius: 24rpx;
+    background: linear-gradient(145deg, #f9fffd 0%, #eefaf8 100%);
+    box-sizing: border-box;
   }
 
-  &__quota-item text:first-child {
+  &__quota-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54rpx;
+    height: 54rpx;
+    margin-right: 16rpx;
+    border-radius: 18rpx;
+    background: rgba(18, 214, 173, 0.13);
+    flex: 0 0 auto;
+  }
+
+  &__quota-value {
+    min-width: 54rpx;
     color: @brand7-active;
-    font-size: 46rpx;
-    font-weight: 650;
-    line-height: 54rpx;
+    font-size: 42rpx;
+    font-weight: 800;
+    line-height: 52rpx;
+    text-align: center;
   }
 
-  &__quota-item text:last-child {
-    margin-top: 10rpx;
+  &__quota-label {
+    flex: 1;
+    min-width: 0;
+    margin-left: 12rpx;
     color: @gy3;
-    font-size: 24rpx;
-    line-height: 34rpx;
+    font-size: 23rpx;
+    font-weight: 650;
+    line-height: 32rpx;
+  }
+
+  .t-button {
+    --td-button-primary-bg-color: linear-gradient(135deg, #11c98f 0%, #12d6ad 100%);
+    --td-button-primary-border-color: transparent;
+    --td-button-large-height: 96rpx;
+    --td-button-border-radius: 999rpx;
   }
 
   &__state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     padding: 120rpx 40rpx;
     text-align: center;
   }
 
   &__state-title {
+    margin-top: 18rpx;
     color: @gy1;
     font-size: 30rpx;
     font-weight: 650;

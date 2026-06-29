@@ -3,7 +3,7 @@
 
   <view class="home__hero">
     <view class="home__hero-copy">
-      <view class="home__hero-title">亿秀 AI 视频工作台</view>
+      <view class="home__hero-title">喀理AI-亿秀</view>
       <view class="home__hero-subtitle"></view>
     </view>
 
@@ -80,11 +80,44 @@
     </view>
   </button>
 
+  <view class="home__section home__assets">
+    <view class="home__section-head">
+      <view>
+        <view class="home__section-title-row">
+          <view class="home__section-title">AI 资产工作台</view>
+          <view class="home__section-kicker">AI Asset Studio</view>
+        </view>
+      </view>
+    </view>
+    <view class="home__asset-grid">
+      <view
+        wx:for="{{assetActions}}"
+        wx:key="title"
+        class="home__asset-card"
+        style="--item-color: {{item.color}}"
+        hover-class="home__asset-card--hover"
+        data-url="{{item.url}}"
+        data-tab="{{item.tab}}"
+        data-hot-view="{{item.hotView}}"
+        bind:tap="navigateByDataset"
+      >
+        <view class="home__asset-icon">
+          <t-icon wx:if="{{item.icon}}" name="{{item.icon}}" size="72rpx" color="{{item.color}}" />
+          <image wx:else class="home__asset-icon-image" src="{{item.image}}" mode="aspectFit" />
+        </view>
+        <view class="home__asset-body">
+          <view class="home__asset-title" style="text-align: center;">{{item.title}}</view>
+          <view class="home__asset-label">{{item.label}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <view class="home__section home__brand">
     <view class="home__section-head">
       <view>
         <view class="home__section-title">零散时间，也有产出</view>
-        <view class="home__section-desc">把亿秀系统放进口袋里，每个空档都能推进一条能承接流量的视频</view>
+        <view class="home__section-desc">把亿秀(喀理)系统放进口袋里，每个空档都能推进一条能承接流量的视频</view>
       </view>
     </view>
     <view class="home__brand-grid">
@@ -98,37 +131,13 @@
     </view>
   </view>
 
-  <view class="home__section">
-    <view class="home__section-head">
-      <view>
-        <view class="home__section-title">资产与模板</view>
-        <view class="home__section-desc">先把形象、声音、素材和包装准备好，生成会更顺手</view>
-      </view>
-    </view>
-    <view class="home__asset-grid">
-      <view
-        wx:for="{{assetActions}}"
-        wx:key="title"
-        class="home__asset-card"
-        hover-class="home__asset-card--hover"
-        data-url="{{item.url}}"
-        bind:tap="navigateByDataset"
-      >
-        <view class="home__asset-icon">
-          <t-icon name="{{item.icon}}" size="32rpx" color="#00a884" />
-        </view>
-        <view class="home__asset-body">
-          <view class="home__asset-title">{{item.title}}</view>
-          <view class="home__asset-desc">{{item.desc}}</view>
-        </view>
-      </view>
-    </view>
-  </view>
-
   <view class="home__section home__workflow">
     <view class="home__section-head">
       <view>
-        <view class="home__section-title">推荐流程</view>
+        <view class="home__section-title-row">
+          <view class="home__section-title">推荐流程</view>
+          <view class="home__section-kicker">Creative Flow</view>
+        </view>
         <view class="home__section-desc">从选题到成片，按这三步走</view>
       </view>
     </view>
@@ -139,34 +148,6 @@
           <view class="home__step-title">{{item.title}}</view>
           <view class="home__step-desc">{{item.desc}}</view>
         </view>
-      </view>
-    </view>
-  </view>
-
-  <view class="home__section">
-    <view class="home__section-head">
-      <view>
-        <view class="home__section-title">管理中心</view>
-        <view class="home__section-desc">查看生成结果和账号权益</view>
-      </view>
-    </view>
-    <view class="home__manage-list">
-      <view
-        wx:for="{{managementActions}}"
-        wx:key="title"
-        class="home__manage-item"
-        hover-class="home__manage-item--hover"
-        data-url="{{item.url}}"
-        bind:tap="navigateByDataset"
-      >
-        <view class="home__manage-icon">
-          <t-icon name="{{item.icon}}" size="32rpx" color="#51646b" />
-        </view>
-        <view class="home__manage-body">
-          <view class="home__manage-title">{{item.title}}</view>
-          <view class="home__manage-desc">{{item.desc}}</view>
-        </view>
-        <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
       </view>
     </view>
   </view>

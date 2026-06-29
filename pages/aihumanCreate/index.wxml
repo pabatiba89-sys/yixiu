@@ -220,6 +220,35 @@
         </t-button>
       </view>
     </view>
+
+    <view class="aihuman-create__panel">
+      <view class="aihuman-create__label">语种</view>
+      <picker
+        mode="selector"
+        range="{{voiceLanguageOptions}}"
+        range-key="label"
+        value="{{voiceLanguageIndex}}"
+        bindchange="onVoiceLanguageChange"
+      >
+        <view class="aihuman-create__select">
+          <view class="aihuman-create__select-text">{{voiceLanguageLabel}}</view>
+          <view class="aihuman-create__select-code">{{voiceLanguageValue}}</view>
+          <t-icon name="chevron-down" size="32rpx" color="#8da1a4" />
+        </view>
+      </picker>
+    </view>
+
+    <view class="aihuman-create__voice-agreement" bind:tap="toggleVoiceprintAgreement">
+      <t-icon
+        name="{{voiceprintAgreementChecked ? 'check-circle-filled' : 'circle'}}"
+        size="40rpx"
+        color="{{voiceprintAgreementChecked ? '#12d6ad' : '#b6c6c3'}}"
+      />
+      <view class="aihuman-create__voice-agreement-text">
+        我已阅读并同意
+        <text class="aihuman-create__voice-agreement-link" catchtap="openVoiceprintAgreement">《声纹授权协议》</text>
+      </view>
+    </view>
   </block>
 
   <block wx:else>

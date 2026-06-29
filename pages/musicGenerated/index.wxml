@@ -1,0 +1,63 @@
+<t-navbar title="我的音乐" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="music-generated">
+  <view class="music-generated__header">
+    <view class="music-generated__header-copy">
+      <view class="music-generated__title">我的音乐</view>
+      <view class="music-generated__desc">管理 AI 生成音乐，刷新任务状态并试听成品</view>
+    </view>
+    <t-button icon="add" size="medium" theme="primary" bind:tap="goToCreate">制作</t-button>
+  </view>
+
+  <view wx:if="{{isLoading && !records.length}}" class="music-generated__state">
+    <t-icon name="loading" size="58rpx" color="#00a884" />
+    <view class="music-generated__state-title">音乐列表加载中</view>
+  </view>
+
+  <view wx:elif="{{records.length}}" class="music-generated__list">
+    <view
+      wx:for="{{records}}"
+      wx:key="id"
+      class="music-generated__card {{item.isPlaying ? 'music-generated__card--playing' : ''}}"
+      data-index="{{index}}"
+      bind:tap="goToDetail"
+      bindlongpress="playMusic"
+    >
+      <view class="music-generated__cover">
+        <image wx:if="{{item.imageUrl}}" src="{{item.imageUrl}}" mode="aspectFill" />
+        <t-icon wx:else name="music" size="52rpx" color="#ffffff" />
+        <view
+          class="music-generated__status {{item.status === 'succeeded' ? 'is-success' : ''}} {{item.status === 'failed' ? 'is-failed' : ''}}"
+        >
+          {{item.statusText}}
+        </view>
+      </view>
+      <view class="music-generated__body">
+        <view class="music-generated__name">{{item.title}}</view>
+        <view class="music-generated__meta">
+          {{item.durationText || item.createdAtText || item.taskId || '等待任务回调'}}
+        </view>
+        <view wx:if="{{item.status === 'failed' && item.failReason}}" class="music-generated__fail-reason">
+          {{item.failReason}}
+        </view>
+        <view wx:if="{{item.prompt}}" class="music-generated__prompt">{{item.prompt}}</view>
+        <view wx:if="{{item.isPlaying}}" class="music-generated__playing">
+          <t-icon name="sound" size="28rpx" color="#00a884" />
+          <text>试听中</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="music-generated__state">
+    <t-icon name="music" size="68rpx" color="#8da1a4" />
+    <view class="music-generated__state-title">{{errorText || '暂无 AI 音乐'}}</view>
+    <view class="music-generated__state-desc">
+      {{errorText ? '可以重试加载，或直接制作第一首音乐' : '点击制作，生成第一首 AI 音乐'}}
+    </view>
+    <view class="music-generated__state-actions">
+      <t-button wx:if="{{errorText}}" theme="light" size="medium" bind:tap="loadRecords">重试</t-button>
+      <t-button theme="primary" size="medium" bind:tap="goToCreate">制作</t-button>
+    </view>
+  </view>
+</view>

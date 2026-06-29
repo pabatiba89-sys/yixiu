@@ -79,7 +79,10 @@
   <view class="my-panel my-workbench">
     <view class="my-panel__head">
       <view>
-        <view class="my-panel__title">AI 资产工作台</view>
+        <view class="my-panel__title-row">
+          <view class="my-panel__title">AI 资产工作台</view>
+          <view class="my-panel__kicker">Asset Studio</view>
+        </view>
         <view class="my-panel__desc">从训练到成片，常用能力集中管理</view>
       </view>
     </view>
@@ -112,7 +115,10 @@
   <view class="my-panel my-public">
     <view class="my-panel__head">
       <view>
-        <view class="my-panel__title">公共资源</view>
+        <view class="my-panel__title-row">
+          <view class="my-panel__title">公共资源</view>
+          <view class="my-panel__kicker">Public Assets</view>
+        </view>
         <view class="my-panel__desc">团队可复用的数字人与配音</view>
       </view>
     </view>

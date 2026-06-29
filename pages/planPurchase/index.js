@@ -423,6 +423,17 @@ const getPriceText = (plan = {}) => {
   return `¥${price}`;
 };
 
+const getPlanSummary = (plan = {}, benefitText = '') =>
+  getText(plan.subtitle || plan.sub_title || plan.tagline || plan.summary || plan.short_desc || plan.shortDesc) ||
+  benefitText;
+
+const getPlanBadgeText = (index = 0) => {
+  if (index === 0) return '轻量体验';
+  if (index === 1) return '推荐';
+
+  return '高阶创作';
+};
+
 const mapPlanItem = (item = {}, index = 0) => {
   const plan = item || {};
   const id = getPlanId(plan, index);
@@ -435,17 +446,38 @@ const mapPlanItem = (item = {}, index = 0) => {
       plan.summary ||
       plan.content,
   );
+  const aiHumanTotal = getPlanBenefitNumber(
+    plan,
+    ['ai_human_total', 'aiHumanTotal', 'human_total', 'humanTotal'],
+    benefitText,
+    ['数字人', '形象'],
+  );
+  const voiceTotal = getPlanBenefitNumber(plan, ['voice_total', 'voiceTotal'], benefitText, ['声音', '音色']);
+  const videoTotal = getPlanBenefitNumber(plan, ['video_total', 'videoTotal'], benefitText, ['视频']);
+  const musicTotal = getPlanBenefitNumber(
+    plan,
+    ['music_total', 'musicTotal', 'music_count', 'musicCount', 'song_total', 'songTotal', 'song_count', 'songCount'],
+    benefitText,
+    ['音乐', '歌曲', '配乐'],
+  );
+  const benefitItems = [
+    { key: 'human', label: '数字人', value: aiHumanTotal, icon: 'user-avatar' },
+    { key: 'voice', label: '声音', value: voiceTotal, icon: 'sound' },
+    { key: 'video', label: '视频', value: videoTotal, icon: 'video' },
+    { key: 'music', label: '音乐制作', value: musicTotal, icon: 'music' },
+  ];
 
   return {
     id,
     name: getText(plan.name || plan.title || plan.plan_name || plan.planName) || `套餐 ${index + 1}`,
+    summary: getPlanSummary(plan, benefitText),
     priceText: getPriceText(plan),
-    aiHumanTotal: getPlanBenefitNumber(plan, ['ai_human_total', 'aiHumanTotal', 'human_total', 'humanTotal'], benefitText, [
-      '数字人',
-      '形象',
-    ]),
-    voiceTotal: getPlanBenefitNumber(plan, ['voice_total', 'voiceTotal'], benefitText, ['声音', '音色']),
-    videoTotal: getPlanBenefitNumber(plan, ['video_total', 'videoTotal'], benefitText, ['视频']),
+    aiHumanTotal,
+    voiceTotal,
+    videoTotal,
+    musicTotal,
+    benefitItems,
+    badgeText: getPlanBadgeText(index),
     isPurchasing: false,
     raw: plan,
   };

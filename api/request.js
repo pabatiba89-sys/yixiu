@@ -16,6 +16,7 @@ const AUTH_REQUIRED_PREFIXES = [
   '/api/plan',
   '/api/aihuman',
   '/api/image-generation',
+  '/api/music',
   '/api/ai-voice',
   '/api/video',
   '/api/material',
@@ -72,6 +73,7 @@ const isQuotaResponse = (response = {}) => {
 
   if (data.required_minimum !== undefined || data.requiredMinimum !== undefined) return true;
   if (data.video_remaining !== undefined || data.videoRemaining !== undefined) return true;
+  if (data.music_remaining !== undefined || data.musicRemaining !== undefined) return true;
 
   return /权益|次数|额度|余额|remaining|quota/.test(message) && /不足|必须|至少|无法|insufficient/.test(message);
 };
@@ -113,15 +115,16 @@ export const isUnauthorizedResponse = (response = {}) => {
   return false;
 };
 
-function request(url, method = 'GET', data = {}) {
+function request(url, method = 'GET', data = {}, options = {}) {
   const requestUrl = normalizeRequestUrl(url);
   const header = {
     'content-type': 'application/json',
     // 有其他content-type需求加点逻辑判断处理即可
   };
+  const { authRequired = true, redirectOnUnauthorized = true } = options;
   // 获取token，有就丢进请求头
   const tokenString = wx.getStorageSync('access_token');
-  if (!tokenString && isAuthRequiredUrl(url)) {
+  if (!tokenString && authRequired !== false && isAuthRequiredUrl(url)) {
     redirectToLogin('请先登录');
     return Promise.reject(new Error('请先登录'));
   }
@@ -143,7 +146,7 @@ function request(url, method = 'GET', data = {}) {
           if (httpOk && businessOk) {
             resolve(res);
           } else {
-            if (isUnauthorizedResponse(res)) {
+            if (redirectOnUnauthorized && isUnauthorizedResponse(res)) {
               redirectToLogin();
             }
             reject(res);

@@ -37,10 +37,10 @@ const formatDuration = (duration) => {
 
 const buildAuthorizationLines = (name) => [
   `我是 ${getText(name) || 'XXX'}`,
-  '我授权亿秀流量',
+  '我授权亿秀(喀理)系统',
   '使用视频中的肖像声音',
   '为我生成定制数字人及声音',
-  '并在本人亿秀流量账号中',
+  '并在本人亿秀(喀理)系统账号中',
   '创作使用',
 ];
 

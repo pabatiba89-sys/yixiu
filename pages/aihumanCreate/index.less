@@ -583,6 +583,63 @@
     font-size: 24rpx;
     line-height: 36rpx;
   }
+
+  &__select {
+    display: flex;
+    align-items: center;
+    gap: 14rpx;
+    min-height: 88rpx;
+    padding: 0 22rpx;
+    border: 1rpx solid @border-color;
+    border-radius: 22rpx;
+    background: @surface-muted;
+    box-sizing: border-box;
+  }
+
+  &__select-text {
+    flex: 1;
+    min-width: 0;
+    color: @gy1;
+    font-size: 28rpx;
+    font-weight: 650;
+    line-height: 40rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__select-code {
+    flex: 0 0 auto;
+    color: @gy3;
+    font-size: 24rpx;
+    line-height: 36rpx;
+  }
+
+  &__voice-agreement {
+    display: flex;
+    align-items: flex-start;
+    gap: 14rpx;
+    margin: -2rpx 2rpx 24rpx;
+    padding: 20rpx 22rpx;
+    border: 1rpx solid rgba(18, 214, 173, 0.18);
+    border-radius: 22rpx;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 10rpx 28rpx rgba(7, 42, 48, 0.05);
+    box-sizing: border-box;
+  }
+
+  &__voice-agreement-text {
+    flex: 1;
+    min-width: 0;
+    color: @gy2;
+    font-size: 25rpx;
+    line-height: 38rpx;
+  }
+
+  &__voice-agreement-link {
+    color: @brand7-active;
+    font-weight: 700;
+  }
 }
 
 .aihuman-create-submit {

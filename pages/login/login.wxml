@@ -3,58 +3,66 @@
   <view class="login__hero">
     <view class="login__brand-row">
       <image class="login__logo" src="/static/icon_td.png" mode="aspectFit" />
-      <view class="login__brand-name">亿秀流量</view>
+      <view>
+        <view class="login__brand-name">喀理AI - 亿秀系统</view>
+        <view class="login__brand-sub">KALI AI - YIXIU SYSTEM</view>
+      </view>
     </view>
-    <view class="login__title">爆款AI视频 创作工作台</view>
-    <view class="login__desc">登录后管理形象训练、声音训练和视频生成任务</view>
-    <view class="login__tag-row">
-      <view class="login__tag">视频数字人</view>
-      <view class="login__tag">图片数字人</view>
-      <view class="login__tag">克隆声音</view>
-      <view class="login__tag">高清AI视频</view>
+    <view class="login__title">AI 视频创作工作台</view>
+    <view class="login__desc">数字人、声音克隆、智能成片、聚合热点</view>
+    <view class="login__capability">
+      <view class="login__capability-item">
+        <view class="login__capability-value">AI 智能体</view>
+        <view class="login__capability-label">文案生成</view>
+      </view>
+      <view class="login__capability-item">
+        <view class="login__capability-value">3 min</view>
+        <view class="login__capability-label">智能成片</view>
+      </view>
+      <view class="login__capability-item">
+        <view class="login__capability-value">15 min</view>
+        <view class="login__capability-label">更新热点</view>
+      </view>
     </view>
   </view>
 
   <view class="login__content">
     <view class="login__panel">
-      <view class="login__panel-title">完善账号身份</view>
+      <view class="login__panel-head">
+        <view>
+          <view class="login__panel-title">微信安全登录</view>
+          <view class="login__panel-desc">头像和昵称至少完善一项，登录后还能继续编辑</view>
+        </view>
+        <view class="login__status-pill">推荐</view>
+      </view>
+
       <view class="login__profile-row">
         <button class="login__avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
           <image wx:if="{{avatarUrl}}" class="login__avatar" src="{{avatarUrl}}" mode="aspectFill" />
-          <view wx:else class="login__avatar-placeholder">头像</view>
-      </button>
-      <view class="login__profile-text" >
-          <view class="login__profile-title">授权微信头像</view>
-          <view class="login__profile-note">
-            <block wx:if="{{avatarUrl}}">已选择</block>
-            <block wx:if="{{!avatarUrl}}">请选择头像</block>
+          <view wx:else class="login__avatar-placeholder">
+            <t-icon name="user-avatar" size="44rpx" color="#00a884" />
           </view>
+        </button>
+        <view class="login__profile-text">
+          <view class="login__profile-title">创作身份</view>
+          <t-input
+            borderless
+            clearable
+            placeholder="填写昵称，或点击左侧头像"
+            type="nickname"
+            value="{{nickname}}"
+            bindchange="onNicknameChange"
+          />
         </view>
       </view>
 
-      <view class="login__field">
-        <view class="login__field-label">昵称</view>
-        <t-input
-          borderless
-          clearable
-          placeholder="请输入昵称或者授权微信昵称"
-          type="nickname"
-          value="{{nickname}}"
-          bindchange="onNicknameChange"
+      <view class="login__agreement {{isCheck ? 'login__agreement--checked' : ''}}" bind:tap="toggleAgreement">
+        <t-icon
+          name="{{isCheck ? 'check-circle-filled' : 'circle'}}"
+          size="38rpx"
+          color="{{isCheck ? '#12d6ad' : '#a8b8ba'}}"
         />
-      </view>
-
-      <view class="login__agreement">
-        <t-radio-group allow-uncheck borderless value="{{radioValue}}" bind:change="onCheckChange">
-          <t-radio
-            label=""
-            value="agree"
-            t-class="radio-class"
-            t-class-icon="radio-class-icon"
-            t-class-label="radio-class-label"
-          />
-        </t-radio-group>
-        <view class="login__agreement-text" bind:tap="toggleAgreement">
+        <view class="login__agreement-text">
           我已阅读并同意
           <text class="login__agreement-link" catchtap="openUserAgreement">《用户服务协议》</text>
           和
@@ -67,13 +75,22 @@
           theme="primary"
           size="large"
           block
-          disabled="{{!avatarUrl || !nickname || !isCheck || isSubmitting}}"
+          disabled="{{(!avatarUrl && !nickname) || !isCheck || isSubmitting}}"
           loading="{{isSubmitting}}"
           bindtap="login"
         >
-          立即登录
+          同意并登录
         </t-button>
       </view>
+      <view class="login__secure-note">
+        <t-icon name="check-circle-filled" size="28rpx" color="#00a884" />
+        <text>登录后自动同步你的创作任务和素材资产</text>
+      </view>
+    </view>
+
+    <view class="login__footer">
+      <view class="login__footer-brand">KALI AI -YIXIU SYSTEM</view>
+      <view class="login__footer-desc">AI Video Creation Workspace</view>
     </view>
   </view>
 </view>

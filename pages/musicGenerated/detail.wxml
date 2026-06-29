@@ -1,0 +1,172 @@
+<t-navbar title="音乐详情" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="music-detail">
+  <view wx:if="{{isLoading}}" class="music-detail__state">
+    <t-icon name="loading" size="58rpx" color="#00a884" />
+    <view class="music-detail__state-title">音乐详情加载中</view>
+  </view>
+
+  <view wx:elif="{{music.id}}" class="music-detail__card">
+    <view class="music-detail__cover">
+      <image wx:if="{{music.imageUrl}}" src="{{music.imageUrl}}" mode="aspectFill" />
+      <t-icon wx:else name="music" size="74rpx" color="#ffffff" />
+      <view class="music-detail__status {{music.status === 'succeeded' ? 'is-success' : ''}} {{music.status === 'failed' ? 'is-failed' : ''}}">
+        {{music.statusText}}
+      </view>
+    </view>
+
+    <view class="music-detail__body">
+      <view class="music-detail__title">{{music.title}}</view>
+      <view class="music-detail__meta">{{music.durationText || music.createdAtText || music.taskId || '等待任务回调'}}</view>
+
+      <view class="music-detail__actions">
+        <t-button
+          wx:if="{{music.status === 'failed'}}"
+          theme="danger"
+          size="medium"
+          bind:tap="retryMusic"
+        >
+          重试
+        </t-button>
+        <t-button
+          wx:if="{{music.canMakeVideo && !music.tracks.length}}"
+          theme="primary"
+          size="medium"
+          loading="{{isCreatingVideo && creatingTrackIndex === -1}}"
+          bind:tap="createMusicVideo"
+        >
+          制作视频
+        </t-button>
+        <t-button
+          wx:if="{{music.audioUrl && !music.tracks.length}}"
+          icon="{{isPlaying ? 'pause-circle' : 'play-circle'}}"
+          theme="primary"
+          size="medium"
+          bind:tap="togglePlay"
+        >
+          {{isPlaying ? '停止试听' : '试听'}}
+        </t-button>
+        <button
+          wx:if="{{music.audioUrl && !music.tracks.length}}"
+          class="music-detail__download-button"
+          open-type="contact"
+          session-from="{{music.contactSession}}"
+          show-message-card="{{true}}"
+          send-message-title="{{music.contactTitle}}"
+          send-message-path="{{music.contactPath}}"
+          send-message-img="{{music.contactImage}}"
+        >
+          下载
+        </button>
+        <t-button
+          wx:if="{{music.taskId && music.status !== 'succeeded'}}"
+          theme="light"
+          size="medium"
+          loading="{{isRefreshing}}"
+          bind:tap="refreshMusicTask"
+        >
+          刷新状态
+        </t-button>
+      </view>
+
+      <view wx:if="{{!music.tracks.length && music.video.hasDetail}}" class="music-detail__video-card">
+        <view class="music-detail__video-title">音乐视频</view>
+        <view class="music-detail__video-meta">{{music.video.statusText}}</view>
+        <view wx:if="{{music.video.updatedAtText || music.video.createdAtText}}" class="music-detail__video-time">
+          {{music.video.updatedAtText || music.video.createdAtText}}
+        </view>
+        <view wx:if="{{music.video.failReason}}" class="music-detail__video-error">{{music.video.failReason}}</view>
+        <video
+          wx:if="{{music.video.videoUrl}}"
+          class="music-detail__video"
+          src="{{music.video.videoUrl}}"
+          poster="{{music.video.coverUrl || music.imageUrl}}"
+          controls
+        />
+      </view>
+
+      <view class="music-detail__info">
+        <view wx:if="{{music.style}}" class="music-detail__row">
+          <text>风格</text>
+          <text>{{music.style}}</text>
+        </view>
+        <view wx:if="{{music.createdAtText}}" class="music-detail__row">
+          <text>创建时间</text>
+          <text>{{music.createdAtText}}</text>
+        </view>
+        <view wx:if="{{music.taskId}}" class="music-detail__row">
+          <text>任务 ID</text>
+          <text>{{music.taskId}}</text>
+        </view>
+        <view wx:if="{{music.status === 'failed' && music.failReason}}" class="music-detail__row music-detail__row--danger">
+          <text>失败原因</text>
+          <text>{{music.failReason}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{music.tracks.length}}" class="music-detail__tracks">
+        <view class="music-detail__prompt-title">成品歌曲</view>
+        <view wx:for="{{music.tracks}}" wx:key="id" class="music-detail__track">
+          <view class="music-detail__track-main">
+            <view class="music-detail__track-title">{{item.title}}</view>
+            <view class="music-detail__track-meta">
+              {{item.durationText || item.createdAtText || '已生成'}}
+            </view>
+          </view>
+          <view class="music-detail__track-actions">
+            <t-button
+              wx:if="{{item.audioUrl}}"
+              icon="{{isPlaying && playingTrackIndex === index ? 'pause-circle' : 'play-circle'}}"
+              theme="primary"
+              size="small"
+              data-index="{{index}}"
+              bind:tap="togglePlay"
+            >
+              {{isPlaying && playingTrackIndex === index ? '停止试听' : '试听'}}
+            </t-button>
+         
+            <button
+              wx:if="{{item.downloadAudioUrl || item.audioUrl}}"
+              class="music-detail__download-button music-detail__download-button--small"
+              open-type="contact"
+              session-from="{{item.contactSession}}"
+              show-message-card="{{true}}"
+              send-message-title="{{item.contactTitle}}"
+              send-message-path="{{item.contactPath}}"
+              send-message-img="{{item.contactImage}}"
+            >
+              下载
+            </button>
+          </view>
+          <view wx:if="{{item.video.hasDetail}}" class="music-detail__video-card music-detail__video-card--track">
+            <view class="music-detail__video-title">音乐视频</view>
+            <view class="music-detail__video-meta">{{item.video.statusText}}</view>
+            <view wx:if="{{item.video.updatedAtText || item.video.createdAtText}}" class="music-detail__video-time">
+              {{item.video.updatedAtText || item.video.createdAtText}}
+            </view>
+            <view wx:if="{{item.video.failReason}}" class="music-detail__video-error">{{item.video.failReason}}</view>
+            <video
+              wx:if="{{item.video.videoUrl}}"
+              class="music-detail__video"
+              src="{{item.video.videoUrl}}"
+              poster="{{item.video.coverUrl || music.imageUrl}}"
+              controls
+            />
+          </view>
+        </view>
+      </view>
+
+      <view class="music-detail__prompt-card">
+        <view class="music-detail__prompt-title">创作描述</view>
+        <view class="music-detail__prompt">{{music.prompt || '暂无创作描述'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="music-detail__state">
+    <t-icon name="music" size="68rpx" color="#8da1a4" />
+    <view class="music-detail__state-title">{{errorText || '没有找到音乐详情'}}</view>
+    <view class="music-detail__state-desc">可以返回我的音乐查看最新记录</view>
+    <t-button theme="primary" size="medium" bind:tap="goToMusicList">我的音乐</t-button>
+  </view>
+</view>

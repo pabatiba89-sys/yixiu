@@ -29,6 +29,33 @@ const SCRIPT_GENERATE_ENDPOINTS = ['/api/ai/script/generate', '/api/script/gener
 const HOT_TOPICS_API = '/api/hotlist/list';
 const USER_INFO_URL = '/api/user/info';
 const PLAN_PURCHASE_PATH = '/pages/planPurchase/index';
+const VOICE_LANGUAGE_OPTIONS = [
+  { value: 'zh-CN', label: '中文' },
+  { value: 'zh-CN-yue', label: '中文（粤语）' },
+  { value: 'en-US', label: '英文' },
+  { value: 'es-MX', label: '西班牙语' },
+  { value: 'fr-FR', label: '法语（法国）' },
+  { value: 'ru-RU', label: '俄语（俄罗斯）' },
+  { value: 'de-DE', label: '德语（德国）' },
+  { value: 'pt-PT', label: '葡萄牙语' },
+  { value: 'ar-AE', label: '阿拉伯语（阿拉伯联合酋长国）' },
+  { value: 'it-IT', label: '意大利语（意大利）' },
+  { value: 'ja-JP', label: '日语' },
+  { value: 'ko-KR', label: '韩语（韩国）' },
+  { value: 'id-ID', label: '印度尼西亚语' },
+  { value: 'vi-VN', label: '越南语（越南）' },
+  { value: 'tr-TR', label: '土耳其语' },
+  { value: 'nl-NL', label: '荷兰语（荷兰）' },
+  { value: 'uk-UA', label: '乌克兰语（乌克兰）' },
+  { value: 'th-TH', label: '泰语（泰国）' },
+  { value: 'pl-PL', label: '波兰语' },
+  { value: 'ro-RO', label: '罗马尼亚语（罗马尼亚）' },
+  { value: 'el-GR', label: '希腊语（希腊）' },
+  { value: 'cs-CZ', label: '捷克语（捷克）' },
+  { value: 'fi-FI', label: '芬兰语（芬兰）' },
+  { value: 'hi-IN', label: '印地语（印度）' },
+];
+const DEFAULT_VOICE_LANGUAGE_INDEX = 0;
 const RESOURCE_REMAINING_KEYS = {
   human: [
     'ai_human_remaining',
@@ -291,10 +318,10 @@ const prepareRetryUploadPath = ({ filePath, fileName }) => {
 
 const buildAuthorizationLines = (name) => [
   `我是 XXX`,
-  '我授权亿秀流量',
+  '我授权亿秀(喀理)系统',
   '使用视频中的肖像声音',
   '为我生成定制数字人及声音',
-  '并在本人亿秀流量账号中',
+  '并在本人亿秀(喀理)系统账号中',
   '创作使用',
 ];
 
@@ -599,6 +626,10 @@ Page({
     isAuthVideoDropdownOpen: false,
     isLoadingAuthVideo: false,
     audioFile: null,
+    voiceLanguageOptions: VOICE_LANGUAGE_OPTIONS,
+    voiceLanguageIndex: DEFAULT_VOICE_LANGUAGE_INDEX,
+    voiceLanguageLabel: VOICE_LANGUAGE_OPTIONS[DEFAULT_VOICE_LANGUAGE_INDEX].label,
+    voiceLanguageValue: VOICE_LANGUAGE_OPTIONS[DEFAULT_VOICE_LANGUAGE_INDEX].value,
     isRecording: false,
     recordingText: '0:00',
     isPromptRecording: false,
@@ -634,6 +665,7 @@ Page({
     selectedMaterialUrls: [],
     speed: 1,
     authorizationLines: buildAuthorizationLines(''),
+    voiceprintAgreementChecked: false,
     isUploadingMedia: false,
     isSubmitting: false,
     canSubmit: false,
@@ -658,6 +690,10 @@ Page({
       title: config.title,
       desc: config.desc,
       videoTitle: config.videoTitle || '',
+      voiceprintAgreementChecked: false,
+      voiceLanguageIndex: DEFAULT_VOICE_LANGUAGE_INDEX,
+      voiceLanguageLabel: VOICE_LANGUAGE_OPTIONS[DEFAULT_VOICE_LANGUAGE_INDEX].label,
+      voiceLanguageValue: VOICE_LANGUAGE_OPTIONS[DEFAULT_VOICE_LANGUAGE_INDEX].value,
     });
     preloadSubscribeMessageTemplates({
       type: type === 'human' ? 'digitalHuman' : type,
@@ -1982,11 +2018,12 @@ Page({
       generatedContent,
       isUploadingMedia,
       isLoadingAuthVideo,
+      voiceprintAgreementChecked,
     } = this.data;
     let canSubmit = Boolean(getText(userName) && video && authorizationVideo);
 
     if (type === 'voice') {
-      canSubmit = Boolean(audioFile);
+      canSubmit = Boolean(audioFile && voiceprintAgreementChecked);
     } else if (type === 'video') {
       canSubmit = Boolean(generatedTitle && generatedContent);
     }
@@ -1997,7 +2034,16 @@ Page({
   },
 
   validateForm() {
-    const { type, userName, video, authorizationVideo, audioFile, generatedTitle, generatedContent } = this.data;
+    const {
+      type,
+      userName,
+      video,
+      authorizationVideo,
+      audioFile,
+      generatedTitle,
+      generatedContent,
+      voiceprintAgreementChecked,
+    } = this.data;
 
     if (!requireLogin()) return false;
 
@@ -2019,6 +2065,10 @@ Page({
       }
       if (audioFile.duration && audioFile.duration > MAX_AUDIO_DURATION) {
         this.showToast('声音不能超过 2 分钟');
+        return false;
+      }
+      if (!voiceprintAgreementChecked) {
+        this.showToast('请先同意声纹授权协议');
         return false;
       }
       return true;
@@ -2071,6 +2121,30 @@ Page({
         isSubmitting: false,
       });
     }
+  },
+
+  toggleVoiceprintAgreement() {
+    this.setData({
+      voiceprintAgreementChecked: !this.data.voiceprintAgreementChecked,
+    });
+    this.updateSubmitState();
+  },
+
+  openVoiceprintAgreement() {
+    wx.navigateTo({
+      url: '/pages/setting/voiceprintAgreement',
+    });
+  },
+
+  onVoiceLanguageChange(e) {
+    const index = Number(e.detail.value) || 0;
+    const option = VOICE_LANGUAGE_OPTIONS[index] || VOICE_LANGUAGE_OPTIONS[DEFAULT_VOICE_LANGUAGE_INDEX];
+
+    this.setData({
+      voiceLanguageIndex: VOICE_LANGUAGE_OPTIONS.indexOf(option),
+      voiceLanguageLabel: option.label,
+      voiceLanguageValue: option.value,
+    });
   },
 
   async requestMessageSubscribe() {
@@ -2344,10 +2418,15 @@ Page({
 
   submitVoiceTraining(audioUrl, audioFile) {
     const name = buildVoiceName(audioFile);
+    const language =
+      getText(this.data.voiceLanguageValue) || VOICE_LANGUAGE_OPTIONS[DEFAULT_VOICE_LANGUAGE_INDEX].value;
 
     return request(VOICE_TRAIN_URL, 'POST', {
       audio_url: audioUrl,
       custom_tag: name,
+      language,
+      voiceprint_authorized: true,
+      voiceprint_agreement: true,
     }).then((res) => {
       const data = res.data || {};
 

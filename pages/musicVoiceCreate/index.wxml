@@ -1,0 +1,147 @@
+<t-navbar title="添加声音" left-arrow />
+
+<view class="music-voice">
+  <view class="music-voice__header">
+    <view class="music-voice__title">添加 AI 音乐声音</view>
+    <view class="music-voice__desc">可以上传一段声音，也可以直接选择声音克隆里的音频作为 AI 音乐声音来源</view>
+  </view>
+
+  <view class="music-voice__panel">
+    <view class="music-voice__step">1</view>
+    <view class="music-voice__panel-title">选择声音来源</view>
+
+    <view class="music-voice__source-actions">
+      <t-button theme="primary" loading="{{isUploadingSource}}" bind:tap="chooseSourceAudio">上传声音</t-button>
+      <t-button theme="light" loading="{{isLoadingClones}}" bind:tap="loadClonedVoices">刷新克隆声音</t-button>
+    </view>
+
+    <view wx:if="{{sourceName}}" class="music-voice__selected-source">
+      <t-icon name="check-circle" size="34rpx" color="#00a884" />
+      <view>
+        <view class="music-voice__selected-title">{{sourceName}}</view>
+      </view>
+    </view>
+
+    <view class="music-voice__field-label">声音克隆音频</view>
+    <view class="{{clonePickerClass}}" bind:tap="openCloneSheet">
+      <view class="music-voice__picker-inner">
+        <text class="{{clonePickerTextClass}}">{{clonePickerText}}</text>
+        <t-icon name="chevron-down" size="32rpx" color="#7b8b91" />
+      </view>
+    </view>
+
+    <t-button block theme="primary" loading="{{isValidating}}" bind:tap="createValidateTask">生成验证短句</t-button>
+
+    <view wx:if="{{validateTaskId}}" class="music-voice__result">
+      <view class="music-voice__result-label">验证任务</view>
+      <view class="music-voice__result-value">{{validateTaskId}}</view>
+      <view wx:if="{{validateWaitText}}" class="music-voice__wait-text">{{validateWaitText}}</view>
+      <t-button
+        wx:if="{{canManualRefreshValidate || validateInfo}}"
+        size="small"
+        theme="light"
+        loading="{{isRefreshingValidate}}"
+        bind:tap="refreshValidateTask"
+      >
+        刷新短句
+      </t-button>
+    </view>
+
+    <view wx:if="{{validateInfo}}" class="music-voice__sentence">
+      <view class="music-voice__result-label">请朗读</view>
+      <view class="music-voice__sentence-text">{{validateInfo}}</view>
+    </view>
+  </view>
+
+  <view class="music-voice__panel">
+    <view class="music-voice__step">2</view>
+    <view class="music-voice__panel-title">朗读验证短句</view>
+    <view class="music-voice__record-box">
+      <view class="music-voice__record-time">{{recordText}}</view>
+      <view class="music-voice__record-desc">{{recordDesc}}</view>
+      <t-button wx:if="{{isRecording}}" block theme="danger" loading="{{isUploadingVerify}}" bind:tap="stopRecording">
+        停止录音
+      </t-button>
+      <t-button wx:else block theme="primary" loading="{{isUploadingVerify}}" bind:tap="startRecording">
+        开始录音
+      </t-button>
+    </view>
+
+    <view wx:if="{{verifyUrl}}" class="music-voice__selected-source">
+      <t-icon name="check-circle" size="34rpx" color="#00a884" />
+      <view>
+        <view class="music-voice__selected-title">{{verifyDisplayName}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="music-voice__panel">
+    <view class="music-voice__step">3</view>
+    <view class="music-voice__panel-title">创建声音</view>
+    <view class="music-voice__field-label">音色名称</view>
+    <input class="music-voice__input" placeholder="例如：我的中文女声" value="{{voiceName}}" bindinput="onVoiceNameInput" />
+
+    <view class="music-voice__field-label">描述</view>
+    <view class="music-voice__textarea">
+      <t-textarea
+        disableDefaultPadding="{{true}}"
+        maxlength="200"
+        placeholder="可选，例如：适合温柔流行歌"
+        value="{{description}}"
+        bind:change="onDescriptionChange"
+      />
+    </view>
+
+    <t-button block theme="primary" loading="{{isCreating}}" bind:tap="createVoice">创建声音</t-button>
+    <view wx:if="{{createSubmitNotice}}" class="music-voice__submit-notice">{{createSubmitNotice}}</view>
+
+    <view wx:if="{{voiceTaskId}}" class="music-voice__result">
+      <view class="music-voice__result-label">音色任务</view>
+      <view class="music-voice__result-value">{{voiceTaskId}}</view>
+      <t-button size="small" theme="light" loading="{{isRefreshingVoice}}" bind:tap="refreshVoiceTask">刷新状态</t-button>
+    </view>
+
+    <view wx:if="{{createdVoiceId}}" class="music-voice__success">
+      <t-icon name="check-circle" size="38rpx" color="#00a884" />
+      <text>voice_id：{{createdVoiceId}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{isVoiceSheetVisible}}" class="music-voice__sheet">
+    <view class="music-voice__sheet-mask" bind:tap="closeCloneSheet"></view>
+    <view class="music-voice__sheet-panel">
+      <view class="music-voice__sheet-header">
+        <view>
+          <view class="music-voice__sheet-title">选择声音克隆音频</view>
+          <view class="music-voice__sheet-count">共 {{clonedVoices.length}} 个声音</view>
+        </view>
+        <view class="music-voice__sheet-close" bind:tap="closeCloneSheet">
+          <t-icon name="close" size="34rpx" color="#51646b" />
+        </view>
+      </view>
+
+      <view class="music-voice__search">
+        <input
+          class="music-voice__search-input"
+          placeholder="搜索声音名称"
+          value="{{cloneSearchKeyword}}"
+          bindinput="onCloneSearchInput"
+        />
+      </view>
+
+      <scroll-view scroll-y class="music-voice__voice-list">
+        <view
+          wx:for="{{filteredClonedVoices}}"
+          wx:key="id"
+          class="music-voice__voice-option {{selectedCloneId === item.id ? 'music-voice__voice-option--active' : ''}}"
+          data-id="{{item.id}}"
+          bind:tap="selectClonedVoice"
+        >
+          <text class="music-voice__voice-name">{{item.name}}</text>
+          <t-icon wx:if="{{selectedCloneId === item.id}}" name="check" size="32rpx" color="#00a884" />
+        </view>
+        <view wx:if="{{!filteredClonedVoices.length}}" class="music-voice__voice-empty">没有匹配的声音</view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

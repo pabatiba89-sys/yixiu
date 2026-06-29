@@ -1,5 +1,8 @@
 <view class="agent-page" style="padding-top: {{ statusHeight }}px">
-  <view class="agent-page__title">{{scriptFlowTopic ? '选择创作助手' : '创作助手'}}</view>
+  <view class="agent-page__title-row">
+    <view class="agent-page__title">{{scriptFlowTopic ? '选择创作助手' : '创作助手'}}</view>
+    <view class="agent-page__kicker">Creative Agents</view>
+  </view>
   <view class="agent-page__notice">
     <text class="agent-page__notice-badge">人工智能生成</text>
     <text class="agent-page__notice-text">文案内容由人工智能辅助生成，请核验后使用</text>
@@ -55,17 +58,22 @@
             color="{{ activeAgentId === item.userId ? '#ffffff' : item.iconColor }}"
           />
         </view>
-        <view class="agent-list__cell-name">{{ item.name }}</view>
+        <view class="agent-list__cell-title">
+          <text class="agent-list__cell-name">{{ item.name }}</text>
+          <view class="agent-list__cell-type agent-list__cell-type--{{item.typeKey}}">
+            <t-icon name="{{item.typeIcon}}" size="18rpx" color="{{item.typeColor}}" />
+            <text class="agent-list__cell-type-text">{{ item.typeShortLabel }}</text>
+          </view>
+        </view>
         <view class="agent-list__cell-tags">
           <text wx:for="{{ item.tags }}" wx:for-item="tag" wx:key="*this" class="agent-list__cell-tag">{{ tag }}</text>
         </view>
-        <view wx:if="{{ item.isUserCreated }}" class="agent-list__cell-owned">自建</view>
         <view wx:if="{{ activeAgentId === item.userId }}" class="agent-list__cell-active">
           <t-icon name="check" size="22rpx" color="#00a884" />
         </view>
       </view>
 
-      <view wx:if="{{ !loading && !agentList.length }}" class="agent-list__empty agent-list__empty--inline">
+      <view wx:if="{{ isLoggedIn && !loading && !agentList.length }}" class="agent-list__empty agent-list__empty--inline">
         {{ errorText || '还没有其他创作助手，先创建自己的指令集吧' }}
       </view>
     </view>

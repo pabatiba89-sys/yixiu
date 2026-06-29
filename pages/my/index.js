@@ -124,6 +124,8 @@ const EMPTY_PLAN = {
   voice_total: 0,
   video_remaining: 0,
   video_total: 0,
+  music_remaining: 0,
+  music_total: 0,
 };
 
 const normalizePlan = (plan = {}) => ({
@@ -132,6 +134,16 @@ const normalizePlan = (plan = {}) => ({
 });
 
 const formatPlanNumber = (value) => `${Number(value) || 0}`;
+
+const getFirstPlanNumber = (plan = {}, keys = []) => {
+  for (let i = 0; i < keys.length; i += 1) {
+    const value = plan[keys[i]];
+
+    if (value !== undefined && value !== null && value !== '') return value;
+  }
+
+  return 0;
+};
 
 const buildPlanItems = (plan = {}) => [
   {
@@ -154,6 +166,24 @@ const buildPlanItems = (plan = {}) => [
     name: '视频',
     remaining: formatPlanNumber(plan.video_remaining),
     total: formatPlanNumber(plan.video_total),
+  },
+  {
+    type: 'music',
+    icon: 'music',
+    name: 'AI 音乐',
+    remaining: formatPlanNumber(
+      getFirstPlanNumber(plan, [
+        'music_remaining',
+        'musicRemaining',
+        'music_count',
+        'musicCount',
+        'song_count',
+        'songCount',
+      ]),
+    ),
+    total: formatPlanNumber(
+      getFirstPlanNumber(plan, ['music_total', 'musicTotal', 'song_total', 'songTotal']),
+    ),
   },
 ];
 
@@ -256,7 +286,7 @@ const normalizeUserInfo = (info = {}, options = {}) => {
     image: formatAvatarUrl(user.avatar_url || user.avatarUrl || user.image) || '/static/avatar1.png',
     name: user.nickname || user.name || '未设置昵称',
     star: `积分 ${user.points || 0}`,
-    city: user.city || '亿秀流量',
+    city: user.city || '亿秀(喀理)系统',
     phone,
     phoneText: getPhoneText(phone, phoneBound),
     phoneButtonText: phoneBound ? '换绑' : '绑定手机号',
@@ -326,6 +356,14 @@ Page({
         color: '#d99119',
         type: 'video',
         url: '/pages/aihumanList/index?type=video',
+      },
+      {
+        name: '我的音乐',
+        desc: 'AI 音乐制作与成品管理',
+        icon: 'music',
+        color: '#e44d5e',
+        type: 'musicGenerated',
+        url: '/pages/musicGenerated/index',
       },
       {
         name: '视频包装',

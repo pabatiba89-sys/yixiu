@@ -344,11 +344,33 @@
   line-height: 42rpx;
 }
 
+.home__section-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  min-width: 0;
+}
+
 .home__section-desc {
   margin-top: 4rpx;
   color: @gy3;
   font-size: 23rpx;
   line-height: 34rpx;
+}
+
+.home__section-kicker {
+  display: inline-flex;
+  align-items: center;
+  height: 30rpx;
+  padding: 0 12rpx;
+  border: 1rpx solid rgba(18, 214, 173, 0.14);
+  border-radius: 999rpx;
+  background: rgba(230, 249, 244, 0.72);
+  color: rgba(0, 124, 104, 0.72);
+  font-size: 17rpx;
+  font-weight: 750;
+  line-height: 30rpx;
+  white-space: nowrap;
 }
 
 .home__trial {
@@ -630,28 +652,46 @@
 
 .home__asset-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14rpx;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12rpx 10rpx;
 }
 
 .home__asset-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14rpx;
+  justify-content: center;
+  gap: 6rpx;
   min-width: 0;
-  padding: 18rpx 16rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.82);
-  border-radius: 22rpx;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(238, 252, 248, 0.86)), #ffffff;
+  min-height: 164rpx;
+  padding: 10rpx 8rpx 12rpx;
+  border: 1rpx solid rgba(218, 238, 234, 0.72);
+  border-radius: 20rpx;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(244, 255, 251, 0.72)), #ffffff;
   box-shadow:
-    0 16rpx 26rpx rgba(7, 42, 48, 0.08),
-    0 4rpx 0 rgba(194, 225, 220, 0.62),
+    0 10rpx 18rpx rgba(7, 42, 48, 0.055),
+    0 2rpx 0 rgba(194, 225, 220, 0.42),
     inset 0 2rpx 0 rgba(255, 255, 255, 0.94);
   transition:
     transform 160ms ease,
     box-shadow 160ms ease,
     background 160ms ease;
   animation: home-rise-in 400ms ease-out backwards;
+}
+
+.home__asset-card::after {
+  position: absolute;
+  right: -46rpx;
+  bottom: -54rpx;
+  width: 132rpx;
+  height: 132rpx;
+  border-radius: 50%;
+  background: var(--item-color);
+  content: '';
+  opacity: 0.045;
+  pointer-events: none;
 }
 
 .home__asset-card:nth-child(2) {
@@ -674,6 +714,18 @@
   animation-delay: 250ms;
 }
 
+.home__asset-card:nth-child(7) {
+  animation-delay: 300ms;
+}
+
+.home__asset-card:nth-child(8) {
+  animation-delay: 350ms;
+}
+
+.home__asset-card:nth-child(9) {
+  animation-delay: 400ms;
+}
+
 .home__asset-card--hover {
   background: rgba(255, 255, 255, 0.92);
   box-shadow:
@@ -688,20 +740,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 58rpx;
-  height: 58rpx;
-  border-radius: 18rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.9);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(234, 247, 245, 0.88)), #ffffff;
-  box-shadow:
-    0 12rpx 20rpx rgba(7, 42, 48, 0.09),
-    0 3rpx 0 rgba(218, 236, 233, 0.9),
-    inset 0 2rpx 0 rgba(255, 255, 255, 0.96);
+  width: 112rpx;
+  height: 112rpx;
   flex: 0 0 auto;
 }
 
 .home__asset-icon {
+  position: relative;
+  z-index: 1;
   animation: home-icon-float 3600ms ease-in-out infinite;
+}
+
+.home__asset-icon-image {
+  display: block;
+  width: 112rpx;
+  height: 112rpx;
 }
 
 .home__asset-card:nth-child(2n) .home__asset-icon {
@@ -719,10 +772,23 @@
 .home__manage-title,
 .home__step-title {
   color: @gy1;
-  font-size: 25rpx;
+  font-size: 24rpx;
   font-weight: 700;
-  line-height: 36rpx;
+  line-height: 32rpx;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.home__asset-label {
+  margin-top: 1rpx;
+  color: rgba(92, 116, 119, 0.66);
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 24rpx;
+  overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -730,10 +796,20 @@
 .home__asset-desc,
 .home__manage-desc,
 .home__step-desc {
-  margin-top: 4rpx;
+  margin-top: 2rpx;
   color: @gy3;
-  font-size: 21rpx;
-  line-height: 30rpx;
+  font-size: 20rpx;
+  line-height: 28rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home__asset-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  flex: 0 1 auto;
 }
 
 .home__step-list,

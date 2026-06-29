@@ -1,6 +1,7 @@
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
+import { getInstructionSetTypeMeta, normalizeInstructionSetType } from '~/utils/instructionSetTypes';
 
 const SPEECH_RECOGNITION_DURATION = 60;
 const MIN_SPEECH_RECOGNITION_MS = 600;
@@ -10,6 +11,7 @@ const DRAFT_STORAGE_KEY = 'video_creation_draft';
 const SCRIPT_FLOW_STORAGE_KEY = 'hot_topic_script_flow';
 const AGENT_CONTEXT_STORAGE_KEY = 'video_chat_agent_context';
 const PRODUCTION_PREFILL_STORAGE_KEY = 'mix_video_production_prefill_draft';
+const MUSIC_PRODUCTION_PREFILL_STORAGE_KEY = 'music_production_prefill_draft';
 const DEFAULT_FALLBACK_TOPIC = '数字人视频文案';
 const CHAT_STREAM_ENDPOINT = '/api/chat/stream';
 const STREAM_DONE_TOKEN = '[DONE]';
@@ -46,12 +48,8 @@ try {
 }
 
 const DEFAULT_ASSISTANT_PROMPT = '今天可以帮您做些什么？';
-const DEFAULT_MESSAGES = [
-  {
-    role: 'ai',
-    content: DEFAULT_ASSISTANT_PROMPT,
-  },
-];
+const MUSIC_ASSISTANT_PROMPT =
+  '想做一首什么歌？告诉我主题、情绪、风格、人声或使用场景，我会先整理成歌名、风格和可制作的歌词。';
 
 const getText = (value) => {
   if (value === null || value === undefined) return '';
@@ -68,6 +66,28 @@ const getRawText = (value) => {
 const pickText = (...values) => values.map((item) => getText(item)).find(Boolean) || '';
 const pickRawText = (...values) => values.map((item) => getRawText(item)).find(Boolean) || '';
 const trimLeadingWhitespace = (text = '') => `${text}`.replace(/^\s+/, '');
+const isMusicInstructionSetType = (type) => normalizeInstructionSetType(type) === '音乐创作';
+
+const getDefaultPromptByType = (type) => (isMusicInstructionSetType(type) ? MUSIC_ASSISTANT_PROMPT : DEFAULT_ASSISTANT_PROMPT);
+
+const getGeneratingToastText = (type) => (isMusicInstructionSetType(type) ? '歌曲方案生成中，请稍候' : '文案生成中，请稍候');
+
+const buildRequestPromptByType = (prompt, type) => {
+  const promptText = getText(prompt);
+
+  if (!isMusicInstructionSetType(type)) return promptText;
+
+  return [
+    '请根据用户需求创作一首可直接进入歌曲制作的歌词方案。',
+    '输出必须包含以下三段：',
+    '歌名：歌曲名',
+    '风格：歌曲风格、情绪、人声或使用场景',
+    '歌词：完整歌词，建议包含 [Verse]、[Chorus] 等段落标记',
+    '不要输出“第一行”“第二行”“第三行”等行号说明。',
+    '',
+    `用户需求：${promptText}`,
+  ].join('\n');
+};
 
 const getImageFieldText = (value) => {
   if (!value || typeof value !== 'object') return getText(value);
@@ -857,12 +877,18 @@ const extractSectionByMarkers = (text = '', markers = [], stopMarkers = []) => {
   return trimLeadingSectionDelimiters(sectionText);
 };
 
-const SCRIPT_TITLE_MARKERS = ['【标题】', '标题：', '标题:'];
-const SCRIPT_TOPIC_MARKERS = ['【标签】', '标签：', '标签:', '【话题】', '话题：', '话题:'];
+const SCRIPT_TITLE_MARKERS = ['【标题】', '标题：', '标题:', '【歌名】', '歌名：', '歌名:', '歌曲名称：', '歌曲名称:'];
+const SCRIPT_TOPIC_MARKERS = ['【标签】', '标签：', '标签:', '【话题】', '话题：', '话题:', '【风格】', '风格：', '风格:'];
 const SCRIPT_CONTENT_MARKERS = [
   '【文案】',
   '文案：',
   '文案:',
+  '【歌词】',
+  '歌词：',
+  '歌词:',
+  '【歌词正文】',
+  '歌词正文：',
+  '歌词正文:',
   '【口播】',
   '口播：',
   '口播:',
@@ -875,20 +901,25 @@ const SCRIPT_CONTENT_MARKERS = [
 ];
 const SCRIPT_SECTION_STOP_MARKERS = SCRIPT_TITLE_MARKERS.concat(SCRIPT_TOPIC_MARKERS, SCRIPT_CONTENT_MARKERS);
 
-const parseScriptText = (text, prompt) => {
-  const fallback = buildFallbackScript(prompt);
+const parseScriptText = (text) => {
   const replyText = getText(unwrapResponseEnvelopeText(text));
 
-  if (!replyText) return fallback;
+  if (!replyText) {
+    return {
+      title: '',
+      topic: '',
+      content: '',
+    };
+  }
 
   const titleText = extractSectionByMarkers(replyText, SCRIPT_TITLE_MARKERS, SCRIPT_SECTION_STOP_MARKERS);
   const topicText = extractSectionByMarkers(replyText, SCRIPT_TOPIC_MARKERS, SCRIPT_CONTENT_MARKERS);
   const contentText = extractSectionByMarkers(replyText, SCRIPT_CONTENT_MARKERS);
 
   return {
-    title: titleText || fallback.title,
-    topic: topicText || fallback.topic,
-    content: contentText || replyText || fallback.content,
+    title: titleText,
+    topic: topicText,
+    content: contentText || replyText,
   };
 };
 
@@ -992,16 +1023,17 @@ const normalizeScriptGenerationErrorText = (text = '') => {
 
 const normalizeScriptResult = (response, prompt) => {
   const payload = getPayload(response);
-  const fallback = buildFallbackScript(prompt);
-  const parsedReply = parseScriptText(extractReplyText(response, prompt), prompt);
+  const parsedReply = parseScriptText(extractReplyText(response, prompt));
   const directContent = pickText(payload.content, payload.script, payload.text, payload.answer);
 
   return {
-    title: pickText(payload.title, payload.scriptTitle, parsedReply.title) || fallback.title,
-    topic: pickText(payload.topic, payload.tags, payload.tag, parsedReply.topic) || fallback.topic,
-    content: directContent || parsedReply.content || fallback.content,
+    title: pickText(payload.title, payload.scriptTitle, parsedReply.title),
+    topic: pickText(payload.topic, payload.tags, payload.tag, parsedReply.topic),
+    content: directContent || parsedReply.content,
   };
 };
+
+const canMakeFromScript = (script = {}) => Boolean(getText(script.title) && getText(script.content));
 
 const hasUsableScriptResult = (response, prompt) => {
   const payload = getPayload(response);
@@ -1352,7 +1384,12 @@ const normalizeChatMessage = (message = {}) => {
 const getInitialChatMessages = (options = {}) => {
   if (options.hideDefaultPrompt) return [];
 
-  return DEFAULT_MESSAGES.map((message) =>
+  return [
+    {
+      role: 'ai',
+      content: getDefaultPromptByType(options.instructionSetType),
+    },
+  ].map((message) =>
     normalizeChatMessage({
       ...message,
       avatarUrl: options.avatarUrl,
@@ -1365,10 +1402,15 @@ Page({
     title: '文案生成',
     instructionSetId: '',
     instructionSetTitle: '',
+    instructionSetType: '文案创作',
+    instructionSetTypeLabel: '文案创作',
+    isMusicInstructionSet: false,
+    pageDesc: '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案',
+    aiNoticeText: '本页文案由人工智能辅助生成，请结合实际业务核验后使用',
     instructionSetDesc: '',
     instructionSetFeatures: [],
     agentIconUrl: '',
-    chatMessages: DEFAULT_MESSAGES.map(normalizeChatMessage),
+    chatMessages: getInitialChatMessages(),
     conversationId: '',
     generatedTitle: '',
     generatedTopic: '',
@@ -1429,6 +1471,24 @@ Page({
       agentContext.intro,
       agentContext.remark,
     );
+    const instructionSetType = normalizeInstructionSetType(
+      pickText(
+        agentContext.instructionSetType,
+        agentContext.instruction_set_type,
+        agentContext.type,
+        agentContext.creativeType,
+        agentContext.creative_type,
+        decodeQueryText(
+          routeOptions.type ||
+            routeOptions.instructionSetType ||
+            routeOptions.instruction_set_type ||
+            routeOptions.creativeType ||
+            routeOptions.creative_type,
+        ),
+      ),
+    );
+    const instructionSetTypeMeta = getInstructionSetTypeMeta(instructionSetType);
+    const isMusicInstructionSet = isMusicInstructionSetType(instructionSetType);
     const instructionSetFeatures = normalizeFeaturePoints(
       agentContext.featurePoints,
       agentContext.feature_points,
@@ -1464,6 +1524,15 @@ Page({
     this.setData({
       instructionSetId,
       instructionSetTitle,
+      instructionSetType,
+      instructionSetTypeLabel: instructionSetTypeMeta.label,
+      isMusicInstructionSet,
+      pageDesc: isMusicInstructionSet
+        ? '说出主题、情绪、风格或使用场景，生成可进入歌曲制作的歌词方案'
+        : '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案',
+      aiNoticeText: isMusicInstructionSet
+        ? '本页歌词方案由人工智能辅助生成，请确认版权、品牌和使用场景后制作'
+        : '本页文案由人工智能辅助生成，请结合实际业务核验后使用',
       instructionSetDesc,
       instructionSetFeatures,
       agentIconUrl,
@@ -1472,6 +1541,7 @@ Page({
     });
     this.startNewConversation({
       avatarUrl: agentIconUrl,
+      instructionSetType,
     });
     this.initSpeechRecognition();
 
@@ -1480,11 +1550,11 @@ Page({
       this.fillTextInput(autoPrompt, {
         focus: true,
       });
-      await this.ensureVideoQuota();
+      if (!isMusicInstructionSet) await this.ensureVideoQuota();
       return;
     }
 
-    await this.ensureVideoQuota();
+    if (!isMusicInstructionSet) await this.ensureVideoQuota();
   },
 
   onUnload() {
@@ -1522,6 +1592,7 @@ Page({
     const chatMessages = getInitialChatMessages({
       hideDefaultPrompt: Boolean(options.hideDefaultPrompt),
       avatarUrl: options.avatarUrl || this.data.agentIconUrl,
+      instructionSetType: options.instructionSetType || this.data.instructionSetType,
     });
 
     this.setData({
@@ -1705,7 +1776,7 @@ Page({
 
   editUserMessage(e) {
     if (this.data.isGeneratingScript) {
-      this.showToast('文案生成中，请稍候');
+      this.showToast(getGeneratingToastText(this.data.instructionSetType));
       return;
     }
 
@@ -1942,7 +2013,7 @@ Page({
       return;
     }
 
-    if (!options.skipQuotaCheck) {
+    if (!options.skipQuotaCheck && !this.data.isMusicInstructionSet) {
       const canUseVideo = await this.ensureVideoQuota();
 
       if (!canUseVideo) return;
@@ -1978,7 +2049,7 @@ Page({
         role: 'ai',
         text: replyText,
         script,
-        canMake: true,
+        canMake: canMakeFromScript(script),
       });
     } catch (err) {
       if (this.recoverDisplayedStreamResult(cleanPrompt)) return;
@@ -2019,14 +2090,14 @@ Page({
     if (lastMessage.role !== 'assistant' || !replyText) return false;
     if (isInvalidScriptReplyText(replyText)) return false;
 
-    const script = parseScriptText(replyText, prompt);
+    const script = parseScriptText(replyText);
 
     this.setScript(script);
     this.replacePendingMessage({
       role: 'ai',
       text: replyText,
       script,
-      canMake: true,
+      canMake: canMakeFromScript(script),
     });
 
     return true;
@@ -2144,7 +2215,7 @@ Page({
         safeResolve({
           conversationId: streamConversationId || extractConversationId(fallbackResponse),
           replyText: finalReplyText,
-          script: parseScriptText(finalReplyText, prompt),
+          script: parseScriptText(finalReplyText),
         });
 
         return true;
@@ -2335,14 +2406,14 @@ Page({
 
   async requestScriptGeneration(prompt) {
     const conversationId = getText(this.data.conversationId);
-    const requestPrompt = stripDefaultScriptPrompt(prompt);
+    const requestPrompt = buildRequestPromptByType(stripDefaultScriptPrompt(prompt), this.data.instructionSetType);
 
     return this.streamConversationMessage(requestPrompt, conversationId);
   },
 
   onVoicePressStart() {
     if (this.data.isGeneratingScript) {
-      this.showToast('文案生成中，请稍候');
+      this.showToast(getGeneratingToastText(this.data.instructionSetType));
       return;
     }
 
@@ -2527,18 +2598,47 @@ Page({
     this.recordTimer = null;
   },
 
+  goMakeMusic(e) {
+    const index = Number(e && e.currentTarget && e.currentTarget.dataset.index);
+    const message = this.data.chatMessages[index] || {};
+    const script = message.script || {};
+    const title = getText(script.title);
+    const styleText = getText(script.topic);
+    const lyrics = getText(script.content);
+
+    if (!title || !lyrics) {
+      this.showToast('请先生成包含标题和歌词的歌曲方案');
+      return;
+    }
+
+    wx.setStorageSync(MUSIC_PRODUCTION_PREFILL_STORAGE_KEY, {
+      inputType: 'lyrics',
+      title,
+      lyrics,
+      customStyle: styleText,
+      instructionSetId: this.data.instructionSetId,
+      instructionSetTitle: this.data.instructionSetTitle,
+      instructionSetType: this.data.instructionSetType,
+      conversationId: this.data.conversationId,
+      createdAt: Date.now(),
+    });
+    wx.navigateTo({
+      url: '/pages/musicProduction/index?prefill=1&source=videoChat',
+    });
+  },
+
   goMakeVideo(e) {
     const index = Number(e && e.currentTarget && e.currentTarget.dataset.index);
     const productionType =
       getText(e && e.currentTarget && e.currentTarget.dataset.productionType) === 'oral' ? 'oral' : 'mix';
     const message = this.data.chatMessages[index] || {};
     const script = message.script || {};
-    const generatedTitle = getText(script.title || this.data.generatedTitle);
-    const generatedTopic = getText(script.topic || this.data.generatedTopic);
-    const generatedContent = getText(script.content || message.text || this.data.generatedContent);
+    const generatedTitle = getText(script.title);
+    const generatedTopic = getText(script.topic);
+    const generatedContent = getText(script.content);
 
     if (!generatedTitle || !generatedContent) {
-      this.showToast('请先完成对话');
+      this.showToast('请先生成包含标题和内容的结果');
       return;
     }
 
@@ -2548,6 +2648,7 @@ Page({
       source: 'videoChat',
       instructionSetId: this.data.instructionSetId,
       instructionSetTitle: this.data.instructionSetTitle,
+      instructionSetType: this.data.instructionSetType,
       conversationId: this.data.conversationId,
       title: generatedTitle,
       topic: generatedTopic,
@@ -2558,8 +2659,12 @@ Page({
     wx.navigateTo({
       url:
         productionType === 'oral'
-          ? '/pages/mixVideoProduction/index?mode=create&source=videoManager&prefill=1'
-          : '/pages/mixVideoProduction/index?mode=create&source=videoChat&prefill=1',
+          ? `/pages/mixVideoProduction/index?mode=create&source=videoManager&prefill=1&instructionSetType=${encodeURIComponent(
+              this.data.instructionSetType,
+            )}`
+          : `/pages/mixVideoProduction/index?mode=create&source=videoChat&prefill=1&instructionSetType=${encodeURIComponent(
+              this.data.instructionSetType,
+            )}`,
     });
   },
 

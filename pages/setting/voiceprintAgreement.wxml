@@ -1,0 +1,51 @@
+<view class="voiceprint-agreement">
+  <view class="voiceprint-agreement__title">声纹授权协议</view>
+  <view class="voiceprint-agreement__updated">生效日期：2026-06-18</view>
+
+  <view class="voiceprint-agreement__section">
+    <view class="voiceprint-agreement__heading">一、授权目的</view>
+    <view class="voiceprint-agreement__text">
+      为向你提供克隆声音、声音训练、AI 视频配音等服务，我们需要收集并处理你主动录制或上传的声音文件，
+      用于提取声音特征、训练声音模型、生成与你授权声音相似的音频内容，以及完成相关安全审核和服务记录。
+    </view>
+  </view>
+
+  <view class="voiceprint-agreement__section">
+    <view class="voiceprint-agreement__heading">二、收集与使用范围</view>
+    <view class="voiceprint-agreement__text">
+      我们收集的信息包括你提交的原始声音文件、声音文件名称、时长、上传时间、训练任务状态，以及为实现声音训练服务所需的声纹特征信息。
+      相关信息仅用于本协议约定的功能场景，不会用于与你授权无关的用途。
+    </view>
+  </view>
+
+  <view class="voiceprint-agreement__section">
+    <view class="voiceprint-agreement__heading">三、你的承诺</view>
+    <view class="voiceprint-agreement__text">
+      你确认提交的声音素材为本人声音，或已获得声音权利人合法、充分、可证明的授权。
+      你不得上传他人声音用于冒充、欺诈、侵权、违法宣传或其他违反法律法规、公序良俗的平台使用场景。
+    </view>
+  </view>
+
+  <view class="voiceprint-agreement__section">
+    <view class="voiceprint-agreement__heading">四、存储与保护</view>
+    <view class="voiceprint-agreement__text">
+      我们会采取合理的安全措施保护你的声音文件和声纹信息，并在实现服务目的所需期限内保存。
+      当你依法申请删除或服务不再需要相关信息时，我们将按照法律法规和平台规则处理。
+    </view>
+  </view>
+
+  <view class="voiceprint-agreement__section">
+    <view class="voiceprint-agreement__heading">五、撤回授权</view>
+    <view class="voiceprint-agreement__text">
+      你可以停止上传声音素材或联系平台撤回相关授权。撤回授权后，我们将停止继续基于该授权处理你的声纹信息；
+      但撤回不影响撤回前已基于你的授权进行的信息处理活动。
+    </view>
+  </view>
+
+  <view class="voiceprint-agreement__section">
+    <view class="voiceprint-agreement__heading">六、未成年人保护</view>
+    <view class="voiceprint-agreement__text">
+      如声音素材涉及未成年人，应由其监护人阅读并同意本协议后再提交。未取得合法授权的，不得上传或使用相关声音素材。
+    </view>
+  </view>
+</view>

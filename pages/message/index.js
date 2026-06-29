@@ -1,14 +1,16 @@
 // pages/message/message.js
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
+import { isLoggedIn, openLoginPage } from '~/utils/auth';
 import { setInstructionSetEditorSeed } from '~/utils/instructionSetEditorState';
+import { getInstructionSetTypeMeta, normalizeInstructionSetType } from '~/utils/instructionSetTypes';
 
 const app = getApp();
 const AGENT_LIST_URL = '/api/instruction_sets';
 const SCRIPT_FLOW_STORAGE_KEY = 'hot_topic_script_flow';
 const AGENT_CONTEXT_STORAGE_KEY = 'video_chat_agent_context';
 const DEFAULT_ACTIVE_AGENT_ID = '4';
-const DEFAULT_ACTIVE_AGENT_NAME = '同步到亿秀流量';
+const DEFAULT_ACTIVE_AGENT_NAME = '同步到亿秀(喀理)系统';
 const LIST_PAGE_SIZE = 100;
 const DEFAULT_AGENT_AVATAR = '/static/chat/avatar-Kingdom.png';
 const TONE_CLASSES = ['tone-blue', 'tone-green', 'tone-amber', 'tone-purple', 'tone-coral'];
@@ -336,6 +338,18 @@ function mapAgentItem(item, index) {
   const toneIndex = index % TONE_CLASSES.length;
   const tags = normalizeTags(agent);
   const featurePoints = normalizeFeaturePoints(agent, tags);
+  const instructionSetType = normalizeInstructionSetType(
+    pickText(
+      agent.type,
+      agent.instructionSetType,
+      agent.instruction_set_type,
+      agent.creativeType,
+      agent.creative_type,
+      agent.categoryType,
+      agent.category_type,
+    ),
+  );
+  const instructionSetTypeMeta = getInstructionSetTypeMeta(instructionSetType);
   const imageUrl = pickImageText(
     agent.icon_url,
     agent.iconUrl,
@@ -370,6 +384,12 @@ function mapAgentItem(item, index) {
     toneClass: TONE_CLASSES[toneIndex],
     iconColor: ICON_COLORS[toneIndex],
     iconUrl,
+    type: instructionSetType,
+    typeKey: instructionSetTypeMeta.key,
+    typeLabel: instructionSetTypeMeta.label,
+    typeShortLabel: instructionSetTypeMeta.shortLabel,
+    typeIcon: instructionSetTypeMeta.icon,
+    typeColor: instructionSetTypeMeta.color,
     instructions: getInstructionText(agent),
     isUserCreated,
     entranceDelay: `${Math.min(index * 42, 360)}ms`,
@@ -413,6 +433,7 @@ Page({
     activeAgentId: DEFAULT_ACTIVE_AGENT_ID,
     errorText: '',
     loading: true, // 是否正在加载（用于下拉刷新）
+    isLoggedIn: false,
     statusHeight: 0,
     scriptFlowTopic: '',
     scriptFlowSummary: '',
@@ -456,12 +477,13 @@ Page({
   onShow() {
     currentUser = null;
     this.applyPendingScriptFlow();
+    this.setData({ isLoggedIn: isLoggedIn() });
     if (this.shouldRefreshAgentList) {
       this.shouldRefreshAgentList = false;
       this.getAgentList();
       return;
     }
-    if (wx.getStorageSync('access_token') && !this.data.agentList.length && !this.data.loading) {
+    if (isLoggedIn() && !this.data.agentList.length && !this.data.loading) {
       this.getAgentList();
     }
   },
@@ -479,14 +501,33 @@ Page({
   onReachBottom() {},
 
   /** 用户点击右上角分享 */
-  onShareAppMessage() {},
+  onShareAppMessage() {
+    return {
+      title: '创作助手',
+      path: '/pages/message/index',
+      imageUrl: '/static/home/ai-assets/creative-assistant.png',
+    };
+  },
+
+  onShareTimeline() {
+    return {
+      title: '创作助手',
+      query: '',
+      imageUrl: '/static/home/ai-assets/creative-assistant.png',
+    };
+  },
 
   /** 获取创作助手列表 */
   getAgentList() {
-    this.setData({ loading: true });
+    const loggedIn = isLoggedIn();
+
+    this.setData({ isLoggedIn: loggedIn, loading: true });
     request(AGENT_LIST_URL, 'GET', {
       page: 1,
       page_size: LIST_PAGE_SIZE,
+    }, {
+      authRequired: loggedIn,
+      redirectOnUnauthorized: loggedIn,
     })
       .then((response) => {
         const agentList = getApiList(response).map(mapAgentItem);
@@ -505,7 +546,7 @@ Page({
       .catch(() => {
         this.setData({
           agentList: [],
-          errorText: '创作助手列表获取失败',
+          errorText: loggedIn ? '创作助手列表获取失败' : '',
           loading: false,
         });
       });
@@ -548,6 +589,8 @@ Page({
   toChat(event) {
     if (this.suppressNextTapUntil && Date.now() < this.suppressNextTapUntil) return;
 
+    if (!this.ensureLoggedIn('登录后即可使用创作助手生成文案。')) return;
+
     const { userId } = event.currentTarget.dataset;
     const { user } = this.getUserById(userId);
     if (!user) return;
@@ -557,6 +600,7 @@ Page({
     const agentContext = {
       instructionSetId,
       instructionSetTitle: user.name,
+      instructionSetType: user.type,
       description: user.desc,
       featurePoints: user.featurePoints,
       tags: user.tags,
@@ -579,11 +623,13 @@ Page({
     wx.navigateTo({
       url: `/pages/videoChat/index?instructionSetId=${encodeURIComponent(instructionSetId)}&title=${encodeURIComponent(
         user.name,
-      )}${scriptFlow ? '&flow=hotTopic&autoGenerate=1' : ''}`,
+      )}&type=${encodeURIComponent(user.type)}${scriptFlow ? '&flow=hotTopic&autoGenerate=1' : ''}`,
     });
   },
 
   createInstructionSet() {
+    if (!this.ensureLoggedIn('登录后即可创建自己的专属创作助手。')) return;
+
     wx.navigateTo({
       url: '/pages/instructionSetEditor/index?mode=create',
       events: {
@@ -596,6 +642,8 @@ Page({
 
   editInstructionSet(event) {
     this.suppressNextTapUntil = Date.now() + 800;
+
+    if (!this.ensureLoggedIn('登录后即可编辑自己的创作助手。')) return;
 
     const { userId } = event.currentTarget.dataset;
     const { user } = this.getUserById(userId);
@@ -615,6 +663,7 @@ Page({
       instructions: user.instructions,
       tags: user.editableTags,
       iconUrl: user.iconUrl,
+      type: user.type,
       isUserCreated: true,
     });
     wx.navigateTo({
@@ -625,6 +674,26 @@ Page({
         },
       },
     });
+  },
+
+  ensureLoggedIn(content = '登录后即可继续使用当前功能') {
+    if (isLoggedIn()) return true;
+
+    wx.showModal({
+      title: '需要登录',
+      content,
+      confirmText: '去登录',
+      cancelText: '稍后',
+      success: (res) => {
+        if (!res.confirm) return;
+
+        openLoginPage({
+          redirectUrl: '/pages/message/index',
+        });
+      },
+    });
+
+    return false;
   },
 
   /** 将创作助手的所有消息标记为已读 */
