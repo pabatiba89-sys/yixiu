@@ -1,0 +1,75 @@
+<t-navbar title="AI 视频详情" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="ai-video-detail">
+  <view wx:if="{{isLoading && !record.id}}" class="ai-video-detail__state">
+    <t-icon name="loading" size="58rpx" color="#00a884" />
+    <view class="ai-video-detail__state-title">视频详情加载中</view>
+  </view>
+
+  <view wx:elif="{{record.id}}" class="ai-video-detail__card">
+    <view class="ai-video-detail__media">
+      <video
+        wx:if="{{record.videoUrl}}"
+        class="ai-video-detail__video"
+        src="{{record.videoUrl}}"
+        poster="{{record.posterUrl}}"
+        controls
+        object-fit="contain"
+      />
+      <view wx:else class="ai-video-detail__pending">
+        <t-icon name="{{record.status === 'failed' ? 'close-circle' : 'time'}}" size="72rpx" color="{{record.status === 'failed' ? '#e44d5e' : '#12d6ad'}}" />
+        <view class="ai-video-detail__pending-title">{{record.statusText}}</view>
+        <view class="ai-video-detail__pending-desc">{{record.status === 'failed' ? '积分会按规则自动退回' : '生成和归档通常需要几分钟'}}</view>
+      </view>
+      <view class="ai-video-detail__status is-{{record.status}}">{{record.statusText}}</view>
+    </view>
+
+    <view class="ai-video-detail__body">
+      <view class="ai-video-detail__title">{{record.modelName}}</view>
+      <view class="ai-video-detail__meta">{{record.durationText}} {{record.resolutionText}} {{record.aspectRatioText}}</view>
+
+      <view class="ai-video-detail__actions">
+        <t-button
+          wx:if="{{record.taskId && record.status === 'processing'}}"
+          theme="primary"
+          size="medium"
+          loading="{{isRefreshing}}"
+          bind:tap="refreshTask"
+        >刷新状态</t-button>
+        <t-button
+          wx:if="{{record.videoUrl && record.status === 'succeeded'}}"
+          theme="primary"
+          size="medium"
+          icon="magic"
+          bind:tap="openSmartPackaging"
+        >智能包装</t-button>
+        <t-button
+          wx:if="{{record.videoUrl}}"
+          theme="primary"
+          size="medium"
+          loading="{{isSaving}}"
+          bind:tap="saveVideo"
+        >保存视频</t-button>
+      </view>
+
+      <view class="ai-video-detail__info">
+        <view wx:if="{{record.createdAtText}}" class="ai-video-detail__row"><text>创建时间</text><text>{{record.createdAtText}}</text></view>
+        <view wx:if="{{record.creditsText}}" class="ai-video-detail__row"><text>消耗积分</text><text>{{record.creditsText}}</text></view>
+        <view wx:if="{{record.taskId}}" class="ai-video-detail__row"><text>任务 ID</text><text selectable>{{record.taskId}}</text></view>
+        <view wx:if="{{record.errorText}}" class="ai-video-detail__row ai-video-detail__row--error"><text>失败原因</text><text>{{record.errorText}}</text></view>
+      </view>
+
+      <view class="ai-video-detail__prompt-card">
+        <view class="ai-video-detail__prompt-title">创作描述</view>
+        <view class="ai-video-detail__prompt">{{record.prompt || '暂无创作描述'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="ai-video-detail__state">
+    <t-icon name="video" size="68rpx" color="#8da1a4" />
+    <view class="ai-video-detail__state-title">{{errorText || '没有找到视频详情'}}</view>
+    <view class="ai-video-detail__state-desc">返回任务列表查看最新状态</view>
+    <t-button theme="primary" size="medium" bind:tap="goToList">任务列表</t-button>
+  </view>
+</view>

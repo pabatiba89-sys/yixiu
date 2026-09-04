@@ -2,6 +2,7 @@ import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
 import { getAuthVideoId, getAuthVideoLibrary, selectAuthVideo } from '~/utils/authVideo';
+import { getPointsBalance, isPointsInsufficientMessage } from '~/utils/points';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
 import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
@@ -29,6 +30,10 @@ const SCRIPT_GENERATE_ENDPOINTS = ['/api/ai/script/generate', '/api/script/gener
 const HOT_TOPICS_API = '/api/hotlist/list';
 const USER_INFO_URL = '/api/user/info';
 const PLAN_PURCHASE_PATH = '/pages/planPurchase/index';
+const RESOURCE_POINT_COSTS = {
+  human: 500,
+  voice: 500,
+};
 const VOICE_LANGUAGE_OPTIONS = [
   { value: 'zh-CN', label: '中文' },
   { value: 'zh-CN-yue', label: '中文（粤语）' },
@@ -56,41 +61,6 @@ const VOICE_LANGUAGE_OPTIONS = [
   { value: 'hi-IN', label: '印地语（印度）' },
 ];
 const DEFAULT_VOICE_LANGUAGE_INDEX = 0;
-const RESOURCE_REMAINING_KEYS = {
-  human: [
-    'ai_human_remaining',
-    'aiHumanRemaining',
-    'aihuman_remaining',
-    'aihumanRemaining',
-    'human_remaining',
-    'humanRemaining',
-    'digital_human_remaining',
-    'digitalHumanRemaining',
-    'virtualman_remaining',
-    'virtualmanRemaining',
-    'remaining_human',
-    'remainingHuman',
-    'remaining',
-  ],
-  voice: [
-    'voice_remaining',
-    'voiceRemaining',
-    'sound_remaining',
-    'soundRemaining',
-    'audio_remaining',
-    'audioRemaining',
-    'speaker_remaining',
-    'speakerRemaining',
-    'remaining_voice',
-    'remainingVoice',
-    'remaining',
-  ],
-};
-const RESOURCE_LABELS = {
-  human: '数字人',
-  voice: '声音',
-};
-const ALL_RESOURCE_REMAINING_KEYS = RESOURCE_REMAINING_KEYS.human.concat(RESOURCE_REMAINING_KEYS.voice);
 const WechatSI = null;
 const TASK_STATUS_PENDING = 'pending';
 const TASK_STATUS_PROCESSING = 'processing';
@@ -328,6 +298,27 @@ const buildAuthorizationLines = (name) => [
 const getUploadErrorMessage = (data = {}, fallback = '文件上传失败') =>
   getText(data.message || data.msg || data.error || data.detail || data.errMsg) || fallback;
 
+const getRequestErrorMessage = (error = {}, fallback = '请求失败') => {
+  const responseData = (error && error.data) || error || {};
+  const nestedData = responseData && responseData.data && typeof responseData.data === 'object'
+    ? responseData.data
+    : {};
+
+  return (
+    getText(
+      error.message ||
+        error.msg ||
+        responseData.message ||
+        responseData.msg ||
+        responseData.error ||
+        nestedData.message ||
+        nestedData.msg ||
+        nestedData.error ||
+        error.errMsg,
+    ) || fallback
+  );
+};
+
 const isNoFilePartError = (data = {}) => /no file part/i.test(getUploadErrorMessage(data, ''));
 
 const getTaskId = (data = {}) => {
@@ -349,44 +340,6 @@ const getPayload = (response = {}) => {
 
   return payload || {};
 };
-
-const parsePlanNumber = (value) => {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-
-  const text = getText(value).replace(/,/g, '');
-
-  if (/不限|无限|unlimited/i.test(text)) return Infinity;
-
-  const match = text.match(/-?\d+(?:\.\d+)?/);
-
-  return match ? Number(match[0]) : null;
-};
-
-const getNumberByKeys = (item = {}, keys = []) => {
-  let index = 0;
-
-  while (index < keys.length) {
-    const value = parsePlanNumber(item[keys[index]]);
-
-    if (value !== null) return value;
-    index += 1;
-  }
-
-  return null;
-};
-
-const getUserPlan = (data = {}) => {
-  const user = data.user || data.user_info || data.userInfo || {};
-  const plan = data.user_plan || data.userPlan || data.plan || user.user_plan || user.userPlan || user.plan;
-
-  if (plan) return plan;
-  if (getNumberByKeys(data, ALL_RESOURCE_REMAINING_KEYS) !== null) return data;
-
-  return null;
-};
-
-const getResourceRemaining = (plan = {}, type = '') => getNumberByKeys(plan, RESOURCE_REMAINING_KEYS[type] || []);
 
 const getApiList = (response = {}) => {
   const payload = getPayload(response);
@@ -772,54 +725,56 @@ Page({
     });
   },
 
-  async getCurrentUserPlan() {
+  async getCurrentPointsBalance() {
     const localInfo = wx.getStorageSync('user_info') || {};
-    const localPlan = getUserPlan(localInfo);
+    const localPoints = getPointsBalance(localInfo);
 
-    if (!wx.getStorageSync('access_token')) return localPlan;
+    if (!wx.getStorageSync('access_token')) return localPoints;
 
     try {
       const response = await request(USER_INFO_URL, 'GET');
       const payload = getPayload(response) || {};
-      const remotePlan = getUserPlan(payload) || localPlan;
+      const remotePoints = getPointsBalance(payload);
 
-      if (remotePlan) {
-        wx.setStorageSync('user_info', {
-          ...localInfo,
-          ...payload,
-          user_plan: remotePlan,
-          userPlan: remotePlan,
-        });
-      }
+      wx.setStorageSync('user_info', {
+        ...localInfo,
+        ...payload,
+      });
 
-      return remotePlan;
+      return remotePoints === null ? localPoints : remotePoints;
     } catch (err) {
-      return localPlan;
+      return localPoints;
     }
   },
 
   async ensureResourceQuota(type = this.data.type) {
     if (type !== 'human' && type !== 'voice') return true;
 
-    const plan = await this.getCurrentUserPlan();
-    const remaining = getResourceRemaining(plan || {}, type);
+    const points = await this.getCurrentPointsBalance();
+    const requiredPoints = RESOURCE_POINT_COSTS[type] || 0;
 
-    if (remaining === null || remaining >= 1) return true;
+    if (points === null || points >= requiredPoints) return true;
 
-    this.showPlanPurchasePrompt(type);
+    this.showPlanPurchasePrompt({
+      points,
+      requiredPoints,
+    });
     return false;
   },
 
-  showPlanPurchasePrompt(type = this.data.type) {
+  showPlanPurchasePrompt({ points = null, requiredPoints = 0 } = {}) {
     if (this.quotaModalVisible) return;
 
-    const label = RESOURCE_LABELS[type] || '权益';
+    const content =
+      points !== null && requiredPoints
+        ? `当前剩余 ${points} 积分，本次需要 ${requiredPoints} 积分。请先购买积分后再继续。`
+        : '当前积分不足，请先购买积分后再继续。';
 
     this.quotaModalVisible = true;
     wx.showModal({
-      title: `${label}次数不足`,
-      content: `当前${label}剩余次数不足，请购买套餐后再继续。`,
-      confirmText: '去购买',
+      title: '积分不足',
+      content,
+      confirmText: '购买积分',
       cancelText: '稍后',
       success: (res) => {
         if (!res.confirm) return;
@@ -2115,7 +2070,13 @@ Page({
         });
       }, 600);
     } catch (err) {
-      this.showToast(err.message || '提交失败');
+      const message = getRequestErrorMessage(err, '提交失败');
+
+      if (isPointsInsufficientMessage(message)) {
+        this.showPlanPurchasePrompt();
+      } else {
+        this.showToast(message);
+      }
     } finally {
       this.setData({
         isSubmitting: false,

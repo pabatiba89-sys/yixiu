@@ -2,10 +2,14 @@ import request from '~/api/request';
 import useToastBehavior from '~/behaviors/useToast';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
+import { getPointsBalance } from '~/utils/points';
 
 const USER_INFO_URL = '/api/user/info';
 const BIND_PHONE_URL = '/api/user/bind_phone_by_code';
 const PHONE_REFRESH_RETRY_DELAYS = [0, 500, 1200, 2500];
+const VIDEO_ESTIMATE_SECONDS = 30;
+const VIDEO_COVER_POINTS = 2;
+const VIDEO_ESTIMATE_COST = VIDEO_ESTIMATE_SECONDS + VIDEO_COVER_POINTS;
 
 const getText = (value) => {
   if (value === null || value === undefined) return '';
@@ -117,75 +121,11 @@ const getUserPlan = (data = {}) => data.user_plan || data.userPlan || data.plan 
 
 const isPhoneBound = (info = {}) => Boolean(getPhoneNumber(getUserData(info)) || getPhoneNumber(info));
 
-const EMPTY_PLAN = {
-  ai_human_remaining: 0,
-  ai_human_total: 0,
-  voice_remaining: 0,
-  voice_total: 0,
-  video_remaining: 0,
-  video_total: 0,
-  music_remaining: 0,
-  music_total: 0,
+const formatPoints = (value) => {
+  const number = Number(value) || 0;
+
+  return `${Math.max(number, 0)}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 };
-
-const normalizePlan = (plan = {}) => ({
-  ...EMPTY_PLAN,
-  ...(plan || {}),
-});
-
-const formatPlanNumber = (value) => `${Number(value) || 0}`;
-
-const getFirstPlanNumber = (plan = {}, keys = []) => {
-  for (let i = 0; i < keys.length; i += 1) {
-    const value = plan[keys[i]];
-
-    if (value !== undefined && value !== null && value !== '') return value;
-  }
-
-  return 0;
-};
-
-const buildPlanItems = (plan = {}) => [
-  {
-    type: 'aiHuman',
-    icon: 'user-avatar',
-    name: '数字人',
-    remaining: formatPlanNumber(plan.ai_human_remaining),
-    total: formatPlanNumber(plan.ai_human_total),
-  },
-  {
-    type: 'voice',
-    icon: 'sound',
-    name: '声音',
-    remaining: formatPlanNumber(plan.voice_remaining),
-    total: formatPlanNumber(plan.voice_total),
-  },
-  {
-    type: 'video',
-    icon: 'video',
-    name: '视频',
-    remaining: formatPlanNumber(plan.video_remaining),
-    total: formatPlanNumber(plan.video_total),
-  },
-  {
-    type: 'music',
-    icon: 'music',
-    name: 'AI 音乐',
-    remaining: formatPlanNumber(
-      getFirstPlanNumber(plan, [
-        'music_remaining',
-        'musicRemaining',
-        'music_count',
-        'musicCount',
-        'song_count',
-        'songCount',
-      ]),
-    ),
-    total: formatPlanNumber(
-      getFirstPlanNumber(plan, ['music_total', 'musicTotal', 'song_total', 'songTotal']),
-    ),
-  },
-];
 
 const maskPhone = (phone = '') => {
   const value = getText(phone);
@@ -272,7 +212,8 @@ const getPhoneBindResult = (response = {}) => {
 
 const normalizeUserInfo = (info = {}, options = {}) => {
   const user = getUserData(info);
-  const userPlan = normalizePlan(getUserPlan(info));
+  const points = getPointsBalance(info) || 0;
+  const videoEstimate = Math.floor(Math.max(Number(points) || 0, 0) / VIDEO_ESTIMATE_COST);
   const phone = getPhoneNumber(user) || getPhoneNumber(info);
   const phoneBound = isPhoneBound(info);
   const isLoggedIn = Boolean(options.isLoggedIn);
@@ -280,12 +221,12 @@ const normalizeUserInfo = (info = {}, options = {}) => {
   return {
     ...info,
     ...user,
-    userPlan,
-    planItems: buildPlanItems(userPlan),
-    showPlan: true,
+    points,
+    pointsText: formatPoints(points),
+    videoEstimate,
     image: formatAvatarUrl(user.avatar_url || user.avatarUrl || user.image) || '/static/avatar1.png',
     name: user.nickname || user.name || '未设置昵称',
-    star: `积分 ${user.points || 0}`,
+    star: `积分 ${points}`,
     city: user.city || '亿秀(喀理)系统',
     phone,
     phoneText: getPhoneText(phone, phoneBound),
@@ -358,6 +299,14 @@ Page({
         url: '/pages/aihumanList/index?type=video',
       },
       {
+        name: 'AI 视频生成',
+        desc: '多模型创作与成品管理',
+        icon: 'video',
+        color: '#7b5cff',
+        type: 'aiVideo',
+        url: '/pages/aiVideo/index',
+      },
+      {
         name: '我的音乐',
         desc: 'AI 音乐制作与成品管理',
         icon: 'music',
@@ -408,6 +357,13 @@ Page({
     ],
 
     settingList: [
+      {
+        name: '邀请有礼',
+        desc: '分享邀请码，查看邀请与佣金',
+        icon: 'gift',
+        type: 'agent',
+        url: '/pages/agent/index',
+      },
       {
         name: '设置',
         desc: '用户协议与版本管理',
@@ -533,7 +489,7 @@ Page({
             phone: boundPhone,
             phone_number: boundPhone,
           },
-          user_plan: getUserPlan(payload) || this.data.personalInfo.userPlan,
+          user_plan: getUserPlan(payload) || getUserPlan(this.data.personalInfo),
           phone: boundPhone,
           phone_number: boundPhone,
           phone_authorized: bindResult.bound,
@@ -636,6 +592,22 @@ Page({
 
     wx.navigateTo({
       url: '/pages/planPurchase/index',
+    });
+  },
+
+  openPointsRecords() {
+    if (!requireLogin()) return;
+
+    wx.navigateTo({
+      url: '/pages/billing/points/index',
+    });
+  },
+
+  openOrderHistory() {
+    if (!requireLogin()) return;
+
+    wx.navigateTo({
+      url: '/pages/billing/orders/index',
     });
   },
 

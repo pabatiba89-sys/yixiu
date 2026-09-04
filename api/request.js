@@ -5,7 +5,14 @@ const appConfig = config.config || config;
 const { baseUrl = '' } = appConfig;
 const delay = appConfig.isMock || appConfig.useMock ? 500 : 0;
 const LOGIN_PAGE = '/pages/login/login';
-const AUTH_STORAGE_KEYS = ['access_token', 'user_info', 'token', 'accessToken'];
+const AUTH_STORAGE_KEYS = [
+  'access_token',
+  'user_info',
+  'token',
+  'accessToken',
+  'own_invite_code',
+  'inviter_relation_bound',
+];
 const AUTH_REQUIRED_PREFIXES = [
   '/api/user/info',
   '/api/user/update',
@@ -14,10 +21,12 @@ const AUTH_REQUIRED_PREFIXES = [
   '/api/file',
   '/api/qiniu',
   '/api/plan',
+  '/api/pay',
   '/api/aihuman',
   '/api/image-generation',
   '/api/music',
   '/api/ai-voice',
+  '/api/ai-video',
   '/api/video',
   '/api/material',
   '/api/shanjian',
@@ -25,6 +34,8 @@ const AUTH_REQUIRED_PREFIXES = [
   '/api/team-notion',
   '/api/team-video-preset',
   '/api/instruction_sets',
+  '/api/notifications',
+  '/api/agent',
   '/api/chat',
   '/api/ai/script',
   '/api/script',
@@ -74,8 +85,13 @@ const isQuotaResponse = (response = {}) => {
   if (data.required_minimum !== undefined || data.requiredMinimum !== undefined) return true;
   if (data.video_remaining !== undefined || data.videoRemaining !== undefined) return true;
   if (data.music_remaining !== undefined || data.musicRemaining !== undefined) return true;
+  if (data.required_points !== undefined || data.requiredPoints !== undefined) return true;
+  if (data.points_balance !== undefined || data.pointsBalance !== undefined) return true;
 
-  return /权益|次数|额度|余额|remaining|quota/.test(message) && /不足|必须|至少|无法|insufficient/.test(message);
+  return (
+    /积分|权益|次数|额度|余额|points?|remaining|quota/.test(message) &&
+    /不足|不够|必须|至少|无法|insufficient|not enough/.test(message)
+  );
 };
 
 export const clearAuthStorage = () => {
@@ -121,7 +137,7 @@ function request(url, method = 'GET', data = {}, options = {}) {
     'content-type': 'application/json',
     // 有其他content-type需求加点逻辑判断处理即可
   };
-  const { authRequired = true, redirectOnUnauthorized = true } = options;
+  const { authRequired = true, redirectOnUnauthorized = true, timeout } = options;
   // 获取token，有就丢进请求头
   const tokenString = wx.getStorageSync('access_token');
   if (!tokenString && authRequired !== false && isAuthRequiredUrl(url)) {
@@ -138,6 +154,7 @@ function request(url, method = 'GET', data = {}, options = {}) {
       data,
       dataType: 'json', // 微信官方文档中介绍会对数据进行一次JSON.parse
       header,
+      ...(Number(timeout) > 0 ? { timeout: Number(timeout) } : {}),
       success(res) {
         setTimeout(() => {
           const httpOk = !res.statusCode || (res.statusCode >= 200 && res.statusCode < 300);

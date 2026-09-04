@@ -19,6 +19,7 @@ const PUBLISH_ACCOUNT_URL = '/api/team-notion/publish-account';
 const FILE_UPLOAD_URL = buildApiUrl('/api/file/upload');
 const LIST_PAGE_SIZE = 50;
 const DIGITAL_HUMAN_VIDEO_SCENE = 'digital_human_video';
+const REALMAN_VIDEO_SCENE = 'realMan';
 const PRODUCTION_PREFILL_STORAGE_KEY = 'mix_video_production_prefill_draft';
 const WRITE_PHOTOS_ALBUM_SCOPE = 'scope.writePhotosAlbum';
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'm4v', '3gp'];
@@ -98,8 +99,8 @@ const PAGE_CONFIG = {
   },
   video: {
     title: '我的视频管理',
-    emptyText: '暂无数字人口播视频记录',
-    itemTitle: '数字人口播视频',
+    emptyText: '暂无视频制作记录',
+    itemTitle: '视频制作',
     itemType: '口播视频',
     createUrl: '/pages/mixVideoProduction/index?mode=create&source=videoManager',
   },
@@ -128,6 +129,12 @@ const getText = (value) => {
   if (value === null || value === undefined) return '';
 
   return `${value}`.trim();
+};
+
+const getCreatedTimestamp = (value) => {
+  const timestamp = Date.parse(getText(value).replace(/-/g, '/'));
+
+  return Number.isFinite(timestamp) ? timestamp : 0;
 };
 
 const normalizeTaskStatus = (status = '') => {
@@ -493,6 +500,26 @@ const getVideoRecordId = (item = {}) =>
     item.task_id,
     item.taskid,
   );
+
+const getVideoDraftRecordId = (item = {}) => {
+  const recordId = pickText(
+    item.draftRecordId,
+    item.draft_record_id,
+    item.draftId,
+    item.draft_id,
+    item.id,
+    item.Id,
+    item.ID,
+    item._id,
+    item._ID,
+    item.videoId,
+    item.video_id,
+    item.recordId,
+    item.record_id,
+  );
+
+  return /^video-\d+$/.test(recordId) || recordId === 'video-detail' ? '' : recordId;
+};
 
 const getHumanName = (item = {}) =>
   getText(
@@ -877,7 +904,7 @@ const mergeVideoDetailSource = (item = {}) => ({
 
 const buildVideoRemakeDraft = (item = {}, source = 'videoDetailRemake') => {
   const detail = mergeVideoDetailSource(item);
-  const draftRecordId = getVideoRecordId(detail) || getVideoRecordId(item);
+  const draftRecordId = getVideoDraftRecordId(detail) || getVideoDraftRecordId(item);
 
   return {
     draftRecordId,
@@ -1118,12 +1145,19 @@ const mapVideoItem = (item, index) => {
   const canRemake = isVideoFailedStatus(displayStatus);
   const failureReason = canRemake ? getFailureReason(video) || getFailureReason(item) || '暂无失败原因' : '';
   const creatorInfo = getCreatorInfo(video, item);
+  const taskType = getText(
+    video.taskType || video.task_type || video.scene || (item && (item.taskType || item.task_type || item.scene)),
+  )
+    .replace(/[-\s]/g, '_')
+    .toLowerCase();
+  const isSmartPackaging = taskType === 'realman_broadcast' || taskType === 'realman';
 
   return {
     id: publishId || `video-${index}`,
     publishId,
-    title: getText(video.title || video.name || (item && item.title)) || `数字人口播视频 ${index + 1}`,
-    typeName: PAGE_CONFIG.video.itemType,
+    title: getText(video.title || video.name || (item && item.title)) || `口播视频 ${index + 1}`,
+    typeName: isSmartPackaging ? '智能包装' : PAGE_CONFIG.video.itemType,
+    isSmartPackaging,
     status: getVideoStatusText(displayStatus),
     statusText: getVideoStatusText(displayStatus),
     statusTheme: getVideoStatusTheme(displayStatus),
@@ -1144,7 +1178,7 @@ const mapVideoItem = (item, index) => {
     voiceName,
     videoTemplateName,
     coverTemplateName,
-    metaText,
+    metaText: isSmartPackaging && metaText === '未记录数字人形象和声音' ? '真人口播智能包装' : metaText,
     templateText,
     createdAt,
     ...creatorInfo,
@@ -1496,12 +1530,33 @@ Page({
     });
 
     try {
-      const response = await request(VIDEO_LIST_URL, 'GET', {
-        page: 1,
-        page_size: LIST_PAGE_SIZE,
-        scene: DIGITAL_HUMAN_VIDEO_SCENE,
-      });
-      const list = getApiList(response).map(mapVideoItem);
+      const results = await Promise.all(
+        [DIGITAL_HUMAN_VIDEO_SCENE, REALMAN_VIDEO_SCENE].map((scene) =>
+          request(VIDEO_LIST_URL, 'GET', {
+            page: 1,
+            page_size: LIST_PAGE_SIZE,
+            scene,
+          })
+            .then((response) => ({ response }))
+            .catch((error) => ({ error })),
+        ),
+      );
+      const successfulResults = results.filter((result) => result.response);
+
+      if (!successfulResults.length) throw results[0].error || results[1].error;
+
+      const seen = {};
+      const list = successfulResults
+        .reduce((items, result) => items.concat(getApiList(result.response)), [])
+        .map(mapVideoItem)
+        .filter((item) => {
+          const key = item.publishId || item.taskId || item.videoUrl || item.id;
+
+          if (!key || seen[key]) return false;
+          seen[key] = true;
+          return true;
+        })
+        .sort((left, right) => getCreatedTimestamp(right.createdAt) - getCreatedTimestamp(left.createdAt));
 
       this.setData({
         list,
@@ -1517,7 +1572,7 @@ Page({
         isLoadingMore: false,
         hasMore: false,
         nextSid: '',
-        errorText: getErrorMessage(err, '数字人口播视频列表获取失败'),
+        errorText: getErrorMessage(err, '视频制作列表获取失败'),
       });
     }
   },
@@ -1843,9 +1898,13 @@ Page({
       if (loadingShown) wx.hideLoading();
     }
 
-    wx.setStorageSync(PRODUCTION_PREFILL_STORAGE_KEY, buildVideoRemakeDraft(detailItem, 'videoDraftContinue'));
+    const prefillDraft = buildVideoRemakeDraft(detailItem, 'videoDraftContinue');
+
+    wx.setStorageSync(PRODUCTION_PREFILL_STORAGE_KEY, prefillDraft);
     wx.navigateTo({
-      url: '/pages/mixVideoProduction/index?mode=create&source=videoManager&prefill=1&draft=1',
+      url: `/pages/mixVideoProduction/index?mode=create&source=videoManager&prefill=1&draft=1&draftId=${encodeURIComponent(
+        prefillDraft.draftRecordId || '',
+      )}`,
     });
   },
 

@@ -1,0 +1,113 @@
+<t-navbar title="订单详情" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="billing-page order-detail">
+  <view wx:if="{{isLoading}}" class="billing-state">
+    <t-icon name="loading" size="54rpx" color="#00a884" />
+    <view class="billing-state__title">详情加载中</view>
+  </view>
+
+  <block wx:elif="{{order}}">
+    <view class="billing-detail-hero billing-detail-hero--{{order.statusTone}}">
+      <view class="billing-detail-hero__icon">
+        <t-icon
+          name="{{order.status === 1 ? 'check-circle-filled' : 'time-filled'}}"
+          size="44rpx"
+          color="{{order.status === 1 ? '#00a884' : '#d99119'}}"
+        />
+      </view>
+      <view class="billing-detail-hero__body">
+        <view class="billing-detail-hero__label">{{order.statusName}}</view>
+        <view class="billing-detail-hero__value">{{order.amountText}}</view>
+        <view class="billing-detail-hero__desc">{{order.payTypeName}}</view>
+      </view>
+    </view>
+
+    <view class="billing-detail-section">
+      <view class="billing-detail-section__title">购买内容</view>
+      <view class="billing-detail-product">
+        <view class="billing-detail-product__icon">
+          <t-icon name="discount" size="38rpx" color="#00a884" />
+        </view>
+        <view class="billing-detail-product__body">
+          <view class="billing-detail-product__name">{{order.title}}</view>
+          <view class="billing-detail-product__points">{{order.creditsText}}</view>
+        </view>
+        <view class="billing-detail-product__price">
+          <view>{{order.amountText}}</view>
+          <view wx:if="{{order.originalPriceText}}">{{order.originalPriceText}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="billing-detail-section">
+      <view class="billing-detail-section__title">订单信息</view>
+      <view class="billing-detail-rows">
+        <view class="billing-detail-row">
+          <text>订单号</text>
+          <view class="billing-detail-row__copy" bind:tap="copyOrderNo">
+            <text>{{order.orderNo}}</text>
+            <t-icon name="file-copy" size="26rpx" color="#00a884" />
+          </view>
+        </view>
+        <view class="billing-detail-row">
+          <text>支付渠道</text>
+          <text>{{order.payTypeName}}</text>
+        </view>
+        <view class="billing-detail-row">
+          <text>订单状态</text>
+          <text>{{order.statusName}}</text>
+        </view>
+        <view class="billing-detail-row">
+          <text>创建时间</text>
+          <text>{{order.createdAt || '-'}}</text>
+        </view>
+        <view class="billing-detail-row" wx:if="{{order.payTime}}">
+          <text>支付时间</text>
+          <text>{{order.payTime}}</text>
+        </view>
+        <view class="billing-detail-row" wx:if="{{order.tradeNo}}">
+          <text>支付流水号</text>
+          <text>{{order.tradeNo}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="billing-detail-section" wx:if="{{order.refundStatus === 1 || order.refundAmountText}}">
+      <view class="billing-detail-section__title">退款信息</view>
+      <view class="billing-detail-rows">
+        <view class="billing-detail-row">
+          <text>退款状态</text>
+          <text>{{order.refundStatusName}}</text>
+        </view>
+        <view class="billing-detail-row" wx:if="{{order.refundAmountText}}">
+          <text>退款金额</text>
+          <text>{{order.refundAmountText}}</text>
+        </view>
+        <view class="billing-detail-row" wx:if="{{order.refundTime}}">
+          <text>退款时间</text>
+          <text>{{order.refundTime}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="billing-detail-section" wx:if="{{order.detail || order.evonetResultMessage}}">
+      <view class="billing-detail-section__title">补充信息</view>
+      <view class="billing-detail-note">{{order.evonetResultMessage || order.detail}}</view>
+    </view>
+
+    <view class="billing-detail-link" bind:tap="openPointsRecords">
+      <view>
+        <view class="billing-detail-link__title">查看关联积分流水</view>
+        <view class="billing-detail-link__desc">查看此订单对应的积分发放记录</view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#789093" />
+    </view>
+  </block>
+
+  <view wx:else class="billing-state">
+    <t-icon name="info-circle" size="60rpx" color="#8da1a4" />
+    <view class="billing-state__title">{{errorText || '订单不存在'}}</view>
+    <view class="billing-state__desc">请返回订单列表后重新进入</view>
+    <t-button wx:if="{{errorText && orderId}}" theme="primary" size="medium" bind:tap="loadOrder">重试</t-button>
+  </view>
+</view>

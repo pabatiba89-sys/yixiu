@@ -130,7 +130,7 @@
       <view class="aihuman-list__header">
         <view class="aihuman-list__intro">
           <view class="aihuman-list__page-title">{{title}}</view>
-          <view class="aihuman-list__page-desc">查看数字人口播视频生成记录和成片状态</view>
+          <view class="aihuman-list__page-desc">查看口播与智能包装视频的生成记录和成片状态</view>
         </view>
         <t-button icon="add" size="medium" theme="primary" bind:tap="onAddTap">制作</t-button>
       </view>
@@ -160,7 +160,7 @@
           <view class="aihuman-list__video-body">
             <view class="aihuman-list__video-head">
               <view class="aihuman-list__video-title">{{item.title}}</view>
-              <view class="aihuman-list__record-ai-badge">AI生成</view>
+              <view class="aihuman-list__record-ai-badge">{{item.typeName}}</view>
               <t-tag size="small" theme="{{item.statusTheme}}" variant="light">{{item.statusText}}</t-tag>
             </view>
             <view class="aihuman-list__video-meta">{{item.metaText}}</view>
@@ -179,7 +179,7 @@
       <view wx:else class="aihuman-list__state">
         <view class="aihuman-list__state-title">{{errorText || emptyText}}</view>
         <view class="aihuman-list__state-desc">
-          {{errorText ? '下拉页面可重新刷新列表' : '点击制作，提交第一条数字人口播视频'}}
+          {{errorText ? '下拉页面可重新刷新列表' : '点击制作，提交第一条视频'}}
         </view>
         <t-button theme="primary" size="medium" bind:tap="onAddTap">开始制作</t-button>
       </view>

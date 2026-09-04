@@ -4,6 +4,7 @@ import { requireLogin } from '~/utils/auth';
 const PLAN_LIST_URL = '/api/plan/list';
 const PLAN_PURCHASE_URL = '/api/plan/purchase_virtual';
 const USER_PLAN_URL = '/api/plan/user-plan';
+const USER_INFO_URL = '/api/user/info';
 const LOGIN_URL = '/api/user/login';
 const REFRESH_WECHAT_SESSION_URL = '/api/user/refresh_wx_session';
 const MIN_VIRTUAL_PAYMENT_SDK_VERSION = '2.19.2';
@@ -14,6 +15,16 @@ const VIRTUAL_PAYMENT_ENV_BY_MINIPROGRAM_ENV = {
   trial: '1',
   develop: '1',
 };
+const POINTS_CONSUMPTION_RULES = [
+  { key: 'copywriting', label: '文案生成', value: '1 积分' },
+  { key: 'image', label: '图片生成', value: '2 积分' },
+  { key: 'music', label: '音乐生成', value: '10 积分' },
+  { key: 'digital-human', label: '数字人训练', value: '500 积分' },
+  { key: 'image-digital-human', label: '图片数字人训练', value: '200 积分' },
+  { key: 'voice', label: '声音训练', value: '500 积分' },
+  { key: 'video', label: '视频制作', value: '1 积分 / 秒' },
+  { key: 'cover', label: '视频封面', value: '2 积分' },
+];
 const VIRTUAL_PAYMENT_CANDIDATE_KEYS = [
   'virtual_payment',
   'virtualPayment',
@@ -92,6 +103,11 @@ const getApiList = (response = {}) => {
   if (Array.isArray(payload.items)) return payload.items;
   if (Array.isArray(payload.records)) return payload.records;
   if (Array.isArray(payload.rows)) return payload.rows;
+  if (Array.isArray(payload.packages)) return payload.packages;
+  if (Array.isArray(payload.products)) return payload.products;
+  if (Array.isArray(payload.goods)) return payload.goods;
+  if (Array.isArray(payload.point_packages)) return payload.point_packages;
+  if (Array.isArray(payload.pointPackages)) return payload.pointPackages;
   if (Array.isArray(payload.plans)) return payload.plans;
   if (Array.isArray(payload.data)) return payload.data;
 
@@ -410,24 +426,123 @@ const getVirtualPaymentErrorMessage = (err = {}, paymentParams = {}) => {
   return `道具 ID 未在线上发布。productId：${productId}；offerId：${offerId}；支付 env：${env}；小程序环境：${miniProgramEnv}。请确认后端返回的是已发布的线上商品，或测试时使用沙箱 env=1 并重新签名。`;
 };
 
+const formatPriceText = (value) => {
+  const text = getText(value);
+
+  if (!text || Number(text) === 0) return '免费';
+  if (/免费/.test(text)) return text;
+  if (/^[¥￥]/.test(text)) return text.replace(/^￥/, '¥');
+
+  return `¥${text}`;
+};
+
 const getPriceText = (plan = {}) => {
-  const value = getText(plan.price_text || plan.priceText || plan.amount_text || plan.amountText);
+  const value = getText(
+    plan.discount_price_text ||
+      plan.discountPriceText ||
+      plan.price_text ||
+      plan.priceText ||
+      plan.amount_text ||
+      plan.amountText,
+  );
 
-  if (value) return value;
+  if (value) return formatPriceText(value);
 
-  const price = getText(plan.price_yuan || plan.priceYuan || plan.amount_yuan || plan.amount || plan.price);
+  return formatPriceText(
+    plan.discount_price ||
+      plan.discountPrice ||
+      plan.price_yuan ||
+      plan.priceYuan ||
+      plan.amount_yuan ||
+      plan.amount ||
+      plan.price,
+  );
+};
 
-  if (!price || price === '0') return '免费';
-  if (price.indexOf('¥') === 0) return price;
+const getPriceNumber = (value) => {
+  const number = Number(getText(value).replace(/[¥￥,\s]/g, ''));
 
-  return `¥${price}`;
+  return Number.isFinite(number) ? number : 0;
+};
+
+const formatDiscountNumber = (value) => {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) return '';
+
+  return Number.isInteger(number) ? `${number}` : number.toFixed(1).replace(/\.0$/, '');
+};
+
+const getDiscountValue = (plan = {}) => {
+  const { discount } = plan;
+
+  if (!discount || typeof discount !== 'object' || Array.isArray(discount)) return discount;
+
+  return (
+    discount.text ||
+    discount.label ||
+    discount.title ||
+    discount.value ||
+    discount.rate ||
+    discount.percent ||
+    ''
+  );
+};
+
+const normalizeDiscountText = (value) => {
+  const text = getText(value);
+
+  if (!text || ['0', 'false', 'true', 'none', 'null'].indexOf(text.toLowerCase()) > -1) return '';
+  if (/折|%|优惠|立减|省/.test(text)) return text;
+
+  const number = Number(text);
+
+  if (!Number.isFinite(number) || number <= 0) return text;
+  if (number < 1) return `${formatDiscountNumber(number * 10)}折`;
+  if (number <= 10) return `${formatDiscountNumber(number)}折`;
+  if (number < 100) return `省${formatDiscountNumber(number)}%`;
+
+  return text;
+};
+
+const getDiscountInfo = (plan = {}) => {
+  const currentPrice = getPriceNumber(
+    plan.discount_price || plan.discountPrice || plan.price_yuan || plan.priceYuan || plan.amount || plan.price,
+  );
+  const originalPrice = getPriceNumber(
+    plan.original_price || plan.originalPrice || plan.market_price || plan.marketPrice || plan.list_price || plan.listPrice,
+  );
+  const explicitDiscountText = normalizeDiscountText(
+    plan.discount_text || plan.discountText || getDiscountValue(plan),
+  );
+  const discountPercent = Number(plan.discount_percent || plan.discountPercent) || 0;
+  const discountRate = Number(plan.discount_rate || plan.discountRate) || 0;
+  const derivedRate = originalPrice > 0 && currentPrice > 0 ? currentPrice / originalPrice : 0;
+  const discountText =
+    explicitDiscountText ||
+    (discountPercent > 0 ? `省${formatDiscountNumber(discountPercent)}%` : '') ||
+    (discountRate > 0 && discountRate < 1 ? `${formatDiscountNumber(discountRate * 10)}折` : '') ||
+    (derivedRate > 0 && derivedRate < 1 ? `${formatDiscountNumber(derivedRate * 10)}折` : '');
+  const hasDiscountFlag = ['1', 'true', 'yes'].indexOf(getText(plan.has_discount || plan.hasDiscount).toLowerCase()) > -1;
+  const hasDiscount = Boolean(
+    discountText && (hasDiscountFlag || originalPrice > currentPrice || explicitDiscountText || discountPercent > 0),
+  );
+
+  return {
+    hasDiscount,
+    discountText: hasDiscount ? discountText : '',
+    originalPriceText: hasDiscount && originalPrice > currentPrice ? formatPriceText(originalPrice) : '',
+  };
 };
 
 const getPlanSummary = (plan = {}, benefitText = '') =>
   getText(plan.subtitle || plan.sub_title || plan.tagline || plan.summary || plan.short_desc || plan.shortDesc) ||
   benefitText;
 
-const getPlanBadgeText = (index = 0) => {
+const getPlanBadgeText = (plan = {}, index = 0) => {
+  const value = getText(plan.badge || plan.badge_text || plan.badgeText || plan.tag || plan.tag_text || plan.tagText);
+
+  if (value) return value;
   if (index === 0) return '轻量体验';
   if (index === 1) return '推荐';
 
@@ -446,38 +561,47 @@ const mapPlanItem = (item = {}, index = 0) => {
       plan.summary ||
       plan.content,
   );
-  const aiHumanTotal = getPlanBenefitNumber(
+  const pointsTotal = getPlanBenefitNumber(
     plan,
-    ['ai_human_total', 'aiHumanTotal', 'human_total', 'humanTotal'],
+    [
+      'credits_count',
+      'creditsCount',
+      'points',
+      'point',
+      'points_total',
+      'pointsTotal',
+      'point_total',
+      'pointTotal',
+      'total_points',
+      'totalPoints',
+      'points_amount',
+      'pointsAmount',
+      'grant_points',
+      'grantPoints',
+      'credit',
+      'credits',
+      'score',
+      'quantity',
+    ],
     benefitText,
-    ['数字人', '形象'],
+    ['积分', '点数', '点'],
   );
-  const voiceTotal = getPlanBenefitNumber(plan, ['voice_total', 'voiceTotal'], benefitText, ['声音', '音色']);
-  const videoTotal = getPlanBenefitNumber(plan, ['video_total', 'videoTotal'], benefitText, ['视频']);
-  const musicTotal = getPlanBenefitNumber(
-    plan,
-    ['music_total', 'musicTotal', 'music_count', 'musicCount', 'song_total', 'songTotal', 'song_count', 'songCount'],
-    benefitText,
-    ['音乐', '歌曲', '配乐'],
-  );
-  const benefitItems = [
-    { key: 'human', label: '数字人', value: aiHumanTotal, icon: 'user-avatar' },
-    { key: 'voice', label: '声音', value: voiceTotal, icon: 'sound' },
-    { key: 'video', label: '视频', value: videoTotal, icon: 'video' },
-    { key: 'music', label: '音乐制作', value: musicTotal, icon: 'music' },
-  ];
+  const benefitItems = [{ key: 'points', label: '创作积分', value: pointsTotal, icon: 'discount' }];
+  const discountInfo = getDiscountInfo(plan);
 
   return {
     id,
-    name: getText(plan.name || plan.title || plan.plan_name || plan.planName) || `套餐 ${index + 1}`,
-    summary: getPlanSummary(plan, benefitText),
+    name:
+      getText(plan.name || plan.title || plan.package_name || plan.packageName || plan.plan_name || plan.planName) ||
+      `积分包 ${index + 1}`,
+    summary:
+      getPlanSummary(plan, benefitText) ||
+      '积分可用于数字人、声音、图片、视频和音乐等创作服务',
     priceText: getPriceText(plan),
-    aiHumanTotal,
-    voiceTotal,
-    videoTotal,
-    musicTotal,
+    ...discountInfo,
+    pointsTotal,
     benefitItems,
-    badgeText: getPlanBadgeText(index),
+    badgeText: getPlanBadgeText(plan, index),
     isPurchasing: false,
     raw: plan,
   };
@@ -544,6 +668,7 @@ const refreshWechatSession = async () => {
 Page({
   data: {
     list: [],
+    consumptionRules: POINTS_CONSUMPTION_RULES,
     isLoading: false,
     errorText: '',
   },
@@ -568,17 +693,19 @@ Page({
 
     try {
       const response = await request(PLAN_LIST_URL, 'GET');
-      const list = getApiList(response).map(mapPlanItem);
+      const list = getApiList(response)
+        .map(mapPlanItem)
+        .filter((item) => item.pointsTotal > 0);
 
       this.setData({
         list,
         isLoading: false,
-        errorText: list.length ? '' : '暂无可购买套餐',
+        errorText: list.length ? '' : '暂无可购买积分包',
       });
     } catch (err) {
       this.setData({
         isLoading: false,
-        errorText: getErrorMessage(err, '套餐列表获取失败'),
+        errorText: getErrorMessage(err, '积分包列表获取失败'),
       });
     }
   },
@@ -678,26 +805,38 @@ Page({
   async syncUserPlan(response = {}) {
     let payload = getPayload(response);
 
-    if (!payload.user_plan && !payload.userPlan && !payload.plan) {
+    if (!payload.user && !payload.user_info && !payload.userInfo && !payload.user_plan && !payload.userPlan) {
       try {
-        const userPlanResponse = await request(USER_PLAN_URL, 'GET');
+        const [userResponse, userPlanResponse] = await Promise.all([
+          request(USER_INFO_URL, 'GET').catch(() => null),
+          request(USER_PLAN_URL, 'GET').catch(() => null),
+        ]);
+        const userPayload = userResponse ? getPayload(userResponse) : null;
+        const userPlanPayload = userPlanResponse ? getPayload(userPlanResponse) : null;
 
-        payload = getPayload(userPlanResponse);
+        payload = {
+          user: userPayload ? getLoginUser(userPayload) || userPayload : null,
+          user_plan: userPlanPayload
+            ? userPlanPayload.user_plan || userPlanPayload.userPlan || userPlanPayload.plan || userPlanPayload
+            : null,
+        };
       } catch (err) {
         return;
       }
     }
 
-    const userPlan = payload.user_plan || payload.userPlan || payload.plan || payload;
-
-    if (!userPlan) return;
-
+    const user = payload.user || payload.user_info || payload.userInfo || null;
+    const userPlan = payload.user_plan || payload.userPlan || payload.plan || null;
     const userInfo = wx.getStorageSync('user_info') || {};
 
     wx.setStorageSync('user_info', {
       ...userInfo,
-      user_plan: userPlan,
-      userPlan,
+      ...(isPlainObject(user) ? user : {}),
+      user: {
+        ...(isPlainObject(userInfo.user) ? userInfo.user : {}),
+        ...(isPlainObject(user) ? user : {}),
+      },
+      ...(userPlan ? { user_plan: userPlan, userPlan } : {}),
     });
   },
 

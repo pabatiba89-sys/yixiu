@@ -1,6 +1,7 @@
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
+import { getPointsBalance, isPointsInsufficientMessage } from '~/utils/points';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
 import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
@@ -9,21 +10,7 @@ const HUMAN_TRAIN_URL = '/api/aihuman/train';
 const FILE_UPLOAD_URL = buildApiUrl('/api/file/upload');
 const USER_INFO_URL = '/api/user/info';
 const PLAN_PURCHASE_PATH = '/pages/planPurchase/index';
-const HUMAN_REMAINING_KEYS = [
-  'ai_human_remaining',
-  'aiHumanRemaining',
-  'aihuman_remaining',
-  'aihumanRemaining',
-  'human_remaining',
-  'humanRemaining',
-  'digital_human_remaining',
-  'digitalHumanRemaining',
-  'virtualman_remaining',
-  'virtualmanRemaining',
-  'remaining_human',
-  'remainingHuman',
-  'remaining',
-];
+const HUMAN_POINT_COST = 500;
 
 const getText = (value) => (typeof value === 'string' ? value.trim() : '');
 
@@ -50,43 +37,25 @@ const getPayload = (response = {}) => {
   return payload.data || payload;
 };
 
-const parsePlanNumber = (value) => {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+const getRequestErrorMessage = (error = {}, fallback = '请求失败') => {
+  const responseData = (error && error.data) || error || {};
+  const nestedData = responseData && responseData.data && typeof responseData.data === 'object'
+    ? responseData.data
+    : {};
 
-  const text = getText(value).replace(/,/g, '');
-
-  if (/不限|无限|unlimited/i.test(text)) return Infinity;
-
-  const match = text.match(/-?\d+(?:\.\d+)?/);
-
-  return match ? Number(match[0]) : null;
+  return getText(
+    error.message ||
+      error.msg ||
+      responseData.message ||
+      responseData.msg ||
+      responseData.error ||
+      nestedData.message ||
+      nestedData.msg ||
+      nestedData.error ||
+      error.errMsg ||
+      fallback,
+  );
 };
-
-const getNumberByKeys = (item = {}, keys = []) => {
-  let index = 0;
-
-  while (index < keys.length) {
-    const value = parsePlanNumber(item[keys[index]]);
-
-    if (value !== null) return value;
-    index += 1;
-  }
-
-  return null;
-};
-
-const getUserPlan = (data = {}) => {
-  const user = data.user || data.user_info || data.userInfo || {};
-  const plan = data.user_plan || data.userPlan || data.plan || user.user_plan || user.userPlan || user.plan;
-
-  if (plan) return plan;
-  if (getNumberByKeys(data, HUMAN_REMAINING_KEYS) !== null) return data;
-
-  return null;
-};
-
-const getHumanRemaining = (plan = {}) => getNumberByKeys(plan, HUMAN_REMAINING_KEYS);
 
 const getResponseTaskId = (data) => {
   const payload = data.data || data;
@@ -218,50 +187,50 @@ Page({
     });
   },
 
-  async getCurrentUserPlan() {
+  async getCurrentPointsBalance() {
     const localInfo = wx.getStorageSync('user_info') || {};
-    const localPlan = getUserPlan(localInfo);
+    const localPoints = getPointsBalance(localInfo);
 
-    if (!wx.getStorageSync('access_token')) return localPlan;
+    if (!wx.getStorageSync('access_token')) return localPoints;
 
     try {
       const response = await request(USER_INFO_URL, 'GET');
       const payload = getPayload(response) || {};
-      const remotePlan = getUserPlan(payload) || localPlan;
+      const remotePoints = getPointsBalance(payload);
 
-      if (remotePlan) {
-        wx.setStorageSync('user_info', {
-          ...localInfo,
-          ...payload,
-          user_plan: remotePlan,
-          userPlan: remotePlan,
-        });
-      }
+      wx.setStorageSync('user_info', {
+        ...localInfo,
+        ...payload,
+      });
 
-      return remotePlan;
+      return remotePoints === null ? localPoints : remotePoints;
     } catch (err) {
-      return localPlan;
+      return localPoints;
     }
   },
 
   async ensureHumanQuota() {
-    const plan = await this.getCurrentUserPlan();
-    const remaining = getHumanRemaining(plan || {});
+    const points = await this.getCurrentPointsBalance();
 
-    if (remaining === null || remaining >= 1) return true;
+    if (points === null || points >= HUMAN_POINT_COST) return true;
 
-    this.showPlanPurchasePrompt();
+    this.showPlanPurchasePrompt(points);
     return false;
   },
 
-  showPlanPurchasePrompt() {
+  showPlanPurchasePrompt(points = null) {
     if (this.quotaModalVisible) return;
+
+    const content =
+      points === null
+        ? '当前积分不足，请先购买积分后再继续。'
+        : `当前剩余 ${points} 积分，本次需要 ${HUMAN_POINT_COST} 积分。请先购买积分后再继续。`;
 
     this.quotaModalVisible = true;
     wx.showModal({
-      title: '数字人次数不足',
-      content: '当前数字人剩余次数不足，请购买套餐后再继续。',
-      confirmText: '去购买',
+      title: '积分不足',
+      content,
+      confirmText: '购买积分',
       cancelText: '稍后',
       success: (res) => {
         if (!res.confirm) return;
@@ -347,7 +316,13 @@ Page({
       this.setData({
         isSubmitting: false,
       });
-      this.showToast(err.message || '提交训练失败');
+      const message = getRequestErrorMessage(err, '提交训练失败');
+
+      if (isPointsInsufficientMessage(message)) {
+        this.showPlanPurchasePrompt();
+      } else {
+        this.showToast(message);
+      }
     }
   },
 

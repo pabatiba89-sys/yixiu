@@ -56,6 +56,27 @@
         </view>
       </view>
 
+      <view class="login__invite-row">
+        <view class="login__invite-icon">
+          <t-icon name="gift" size="36rpx" color="#00a884" />
+        </view>
+        <view class="login__invite-content">
+          <view class="login__invite-title">
+            邀请码
+            <text>选填</text>
+          </view>
+          <t-input
+            borderless
+            clearable
+            maxlength="6"
+            placeholder="填写 6 位邀请码"
+            value="{{inviteCode}}"
+            bindchange="onInviteCodeChange"
+          />
+          <view class="login__invite-tip">首次注册自动绑定；已有账号登录后确认绑定</view>
+        </view>
+      </view>
+
       <view class="login__agreement {{isCheck ? 'login__agreement--checked' : ''}}" bind:tap="toggleAgreement">
         <t-icon
           name="{{isCheck ? 'check-circle-filled' : 'circle'}}"

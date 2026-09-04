@@ -2,6 +2,10 @@
   <view class="agent-page__title-row">
     <view class="agent-page__title">{{scriptFlowTopic ? '选择创作助手' : '创作助手'}}</view>
     <view class="agent-page__kicker">Creative Agents</view>
+    <view class="agent-page__history" hover-class="agent-page__history--hover" bind:tap="openHistory">
+      <t-icon name="time" size="28rpx" color="#00a884" />
+      <text>生成记录</text>
+    </view>
   </view>
   <view class="agent-page__notice">
     <text class="agent-page__notice-badge">人工智能生成</text>

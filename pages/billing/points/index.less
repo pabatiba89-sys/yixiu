@@ -1,0 +1,237 @@
+@import '../common.less';
+
+.points-list {
+  &__items {
+    overflow: hidden;
+    border: 1rpx solid rgba(7, 42, 48, 0.08);
+    border-radius: 16rpx;
+    background: #ffffff;
+    box-shadow: 0 12rpx 30rpx rgba(7, 42, 48, 0.06);
+  }
+}
+
+.points-summary {
+  margin-bottom: 28rpx;
+  overflow: hidden;
+  border: 1rpx solid rgba(7, 42, 48, 0.08);
+  border-radius: 16rpx;
+  background: #ffffff;
+  box-shadow: 0 14rpx 36rpx rgba(7, 42, 48, 0.08);
+
+  &__balance {
+    display: flex;
+    align-items: baseline;
+    padding: 26rpx 26rpx 20rpx;
+    border-top: 6rpx solid @brand7-normal;
+  }
+
+  &__label {
+    margin-right: auto;
+    color: @gy2;
+    font-size: 24rpx;
+    font-weight: 650;
+    line-height: 34rpx;
+  }
+
+  &__value {
+    max-width: 390rpx;
+    overflow: hidden;
+    color: @gy1;
+    font-size: 48rpx;
+    font-weight: 850;
+    line-height: 58rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__unit {
+    margin-left: 8rpx;
+    color: @gy3;
+    font-size: 21rpx;
+    line-height: 32rpx;
+  }
+
+  &__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 20rpx 10rpx;
+    border-top: 1rpx solid rgba(216, 232, 230, 0.76);
+    background: @surface-muted;
+  }
+
+  &__stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 0 8rpx;
+    border-right: 1rpx solid rgba(193, 216, 213, 0.7);
+
+    &:last-child {
+      border-right: 0;
+    }
+
+    text:first-child {
+      color: @gy3;
+      font-size: 20rpx;
+      line-height: 30rpx;
+    }
+
+    text:last-child {
+      max-width: 100%;
+      margin-top: 3rpx;
+      overflow: hidden;
+      color: @gy1;
+      font-size: 25rpx;
+      font-weight: 700;
+      line-height: 34rpx;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.points-order-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  margin-bottom: 18rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid rgba(0, 168, 132, 0.2);
+  border-radius: 12rpx;
+  background: @brand7-light;
+
+  &__content {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 12rpx;
+  }
+
+  &__title {
+    color: @gy2;
+    font-size: 21rpx;
+    font-weight: 650;
+    line-height: 30rpx;
+  }
+
+  &__number {
+    max-width: 420rpx;
+    margin-top: 2rpx;
+    overflow: hidden;
+    color: @gy3;
+    font-size: 19rpx;
+    line-height: 28rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__clear {
+    flex: 0 0 auto;
+    color: @brand7-active;
+    font-size: 21rpx;
+    font-weight: 650;
+    line-height: 32rpx;
+  }
+}
+
+.points-record {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-height: 124rpx;
+  padding: 20rpx 18rpx;
+  border-bottom: 1rpx solid rgba(216, 232, 230, 0.72);
+  box-sizing: border-box;
+  transition:
+    background 160ms ease,
+    opacity 160ms ease;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &--hover {
+    background: @surface-muted;
+    opacity: 0.94;
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58rpx;
+    height: 58rpx;
+    border-radius: 12rpx;
+    background: @brand7-light;
+    flex: 0 0 auto;
+  }
+
+  &__icon--expense {
+    background: #fff0f0;
+  }
+
+  &__icon--refund {
+    background: #edf6ff;
+  }
+
+  &__body {
+    min-width: 0;
+    flex: 1;
+  }
+
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14rpx;
+  }
+
+  &__title {
+    min-width: 0;
+    overflow: hidden;
+    color: @gy1;
+    font-size: 25rpx;
+    font-weight: 700;
+    line-height: 36rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__amount {
+    flex: 0 0 auto;
+    color: @brand7-active;
+    font-size: 27rpx;
+    font-weight: 800;
+    line-height: 36rpx;
+  }
+
+  &__amount--expense {
+    color: @danger-color;
+  }
+
+  &__amount--refund {
+    color: @tech-blue;
+  }
+
+  &__remark {
+    margin-top: 2rpx;
+    overflow: hidden;
+    color: @gy3;
+    font-size: 20rpx;
+    line-height: 30rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 14rpx;
+    margin-top: 5rpx;
+    color: @gy3;
+    font-size: 19rpx;
+    line-height: 28rpx;
+  }
+}

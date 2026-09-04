@@ -1,0 +1,88 @@
+<t-navbar title="生成记录" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="copy-history">
+  <view class="copy-history__header">
+    <view class="copy-history__header-copy">
+      <view class="copy-history__title">生成记录</view>
+      <view class="copy-history__desc">查看过往文案，并从任意记录继续创作</view>
+    </view>
+    <view class="copy-history__create" hover-class="copy-history__create--hover" bind:tap="createConversation">
+      <t-icon name="add" size="30rpx" color="#06141d" />
+      <text>新建</text>
+    </view>
+  </view>
+
+  <view wx:if="{{isLoading && !records.length}}" class="copy-history__state">
+    <t-icon name="loading" size="58rpx" color="#00a884" />
+    <view class="copy-history__state-title">正在加载生成记录</view>
+  </view>
+
+  <view wx:elif="{{records.length}}" class="copy-history__list">
+    <view
+      wx:for="{{records}}"
+      wx:key="id"
+      class="copy-history__card"
+      hover-class="copy-history__card--hover"
+      data-id="{{item.id}}"
+      bind:tap="openConversation"
+    >
+      <view class="copy-history__card-head">
+        <view class="copy-history__agent">
+          <view class="copy-history__agent-icon">
+            <t-icon name="{{item.typeIcon}}" size="28rpx" color="{{item.typeColor}}" />
+          </view>
+          <view class="copy-history__agent-name">{{item.instructionSetName}}</view>
+          <view class="copy-history__type" style="color: {{item.typeColor}}">{{item.typeLabel}}</view>
+        </view>
+        <view
+          class="copy-history__delete {{deletingId === item.id ? 'copy-history__delete--disabled' : ''}}"
+          data-id="{{item.id}}"
+          catch:tap="deleteConversation"
+        >
+          <t-icon name="delete" size="30rpx" color="#7c8d92" />
+        </view>
+      </view>
+      <view class="copy-history__card-title">{{item.title}}</view>
+      <view class="copy-history__preview">
+        <text class="copy-history__preview-label">{{item.previewLabel}}</text>
+        <text class="copy-history__preview-text">{{item.preview}}</text>
+      </view>
+      <view class="copy-history__card-foot">
+        <view class="copy-history__meta">
+          <text>{{item.updatedAtText}}</text>
+          <text class="copy-history__meta-dot">·</text>
+          <text>{{item.messageCountText}}</text>
+        </view>
+        <view class="copy-history__continue">
+          <text>继续创作</text>
+          <t-icon name="chevron-right" size="28rpx" color="#00a884" />
+        </view>
+      </view>
+    </view>
+
+    <view class="copy-history__footer">
+      <view wx:if="{{errorText}}" class="copy-history__footer-retry" bind:tap="retryLoad">
+        <text>{{errorText}}，点击重试</text>
+      </view>
+      <block wx:elif="{{isLoadingMore}}">
+        <t-icon name="loading" size="30rpx" color="#00a884" />
+        <text>加载更多</text>
+      </block>
+      <text wx:elif="{{!hasMore}}">已显示全部记录</text>
+    </view>
+  </view>
+
+  <view wx:else class="copy-history__state">
+    <view class="copy-history__state-icon">
+      <t-icon name="chat" size="58rpx" color="#00a884" />
+    </view>
+    <view class="copy-history__state-title">{{errorText || '还没有生成记录'}}</view>
+    <view class="copy-history__state-desc">
+      {{errorText ? '请检查网络后重试' : '完成一次文案生成后，记录会保存在这里'}}
+    </view>
+    <view class="copy-history__state-actions">
+      <view wx:if="{{errorText}}" class="copy-history__secondary-action" bind:tap="retryLoad">重试</view>
+      <view class="copy-history__primary-action" bind:tap="createConversation">开始创作</view>
+    </view>
+  </view>
+</view>

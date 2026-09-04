@@ -6,6 +6,18 @@
     <view class="mix-select__desc">{{desc}}</view>
   </view>
 
+  <view wx:if="{{type === 'material'}}" class="mix-select__source-tabs">
+    <view
+      wx:for="{{materialSources}}"
+      wx:key="value"
+      class="mix-select__source-tab {{activeMaterialSource === item.value ? 'is-active' : ''}}"
+      data-source="{{item.value}}"
+      bind:tap="switchMaterialSource"
+    >
+      {{item.label}}
+    </view>
+  </view>
+
   <view wx:if="{{isLoading}}" class="mix-select__state">
     <view class="mix-select__state-title">加载中</view>
     <view class="mix-select__state-desc">正在同步可选资源</view>
@@ -106,6 +118,10 @@
   </view>
 
   <view wx:if="{{type === 'material'}}" class="mix-select__footer">
+    <view class="mix-select__footer-meta">
+      <text>已选 {{selectedDurationText}} / {{maxMaterialDurationText}}</text>
+      <text>{{selectedMaterials.length}} 个素材</text>
+    </view>
     <t-button block theme="primary" size="large" bind:tap="confirmMaterialSelection">
       完成选择（{{selectedMaterials.length}}）
     </t-button>

@@ -1,7 +1,9 @@
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
+import { setAiVideoPromptPrefill } from '~/utils/aiVideoPromptFlow';
 import { requireLogin } from '~/utils/auth';
 import { getInstructionSetTypeMeta, normalizeInstructionSetType } from '~/utils/instructionSetTypes';
+import { getPointsBalance } from '~/utils/points';
 
 const SPEECH_RECOGNITION_DURATION = 60;
 const MIN_SPEECH_RECOGNITION_MS = 600;
@@ -14,6 +16,7 @@ const PRODUCTION_PREFILL_STORAGE_KEY = 'mix_video_production_prefill_draft';
 const MUSIC_PRODUCTION_PREFILL_STORAGE_KEY = 'music_production_prefill_draft';
 const DEFAULT_FALLBACK_TOPIC = '数字人视频文案';
 const CHAT_STREAM_ENDPOINT = '/api/chat/stream';
+const CHAT_CONVERSATIONS_ENDPOINT = '/api/chat/conversations';
 const STREAM_DONE_TOKEN = '[DONE]';
 const THINKING_STAGE_TEXTS = [
   '正在理解需求',
@@ -26,19 +29,6 @@ const THINKING_STAGE_TEXTS = [
   'Text wird vorbereitet',
 ];
 const SCRIPT_GENERATION_RETRY_TEXT = '文案迷路了，没有正确返回，请重试';
-const VIDEO_REMAINING_KEYS = [
-  'video_remaining',
-  'videoRemaining',
-  'video_remain',
-  'videoRemain',
-  'videos_remaining',
-  'videosRemaining',
-  'remaining_video',
-  'remainingVideo',
-  'video_count',
-  'videoCount',
-  'remaining',
-];
 let WechatSI = null;
 
 try {
@@ -50,6 +40,8 @@ try {
 const DEFAULT_ASSISTANT_PROMPT = '今天可以帮您做些什么？';
 const MUSIC_ASSISTANT_PROMPT =
   '想做一首什么歌？告诉我主题、情绪、风格、人声或使用场景，我会先整理成歌名、风格和可制作的歌词。';
+const AI_VIDEO_PROMPT_ASSISTANT_PROMPT =
+  '说出你想呈现的画面、产品或故事，我会整理成可直接用于 AI 视频生成的提示词。';
 
 const getText = (value) => {
   if (value === null || value === undefined) return '';
@@ -67,14 +59,50 @@ const pickText = (...values) => values.map((item) => getText(item)).find(Boolean
 const pickRawText = (...values) => values.map((item) => getRawText(item)).find(Boolean) || '';
 const trimLeadingWhitespace = (text = '') => `${text}`.replace(/^\s+/, '');
 const isMusicInstructionSetType = (type) => normalizeInstructionSetType(type) === '音乐创作';
+const isAiVideoPromptAssistantTitle = (title) => getText(title).replace(/\s+/g, '') === '提示词助手';
 
-const getDefaultPromptByType = (type) => (isMusicInstructionSetType(type) ? MUSIC_ASSISTANT_PROMPT : DEFAULT_ASSISTANT_PROMPT);
+const getDefaultPromptByType = (type, isAiVideoPromptFlow = false) => {
+  if (isAiVideoPromptFlow) return AI_VIDEO_PROMPT_ASSISTANT_PROMPT;
+  return isMusicInstructionSetType(type) ? MUSIC_ASSISTANT_PROMPT : DEFAULT_ASSISTANT_PROMPT;
+};
 
-const getGeneratingToastText = (type) => (isMusicInstructionSetType(type) ? '歌曲方案生成中，请稍候' : '文案生成中，请稍候');
+const getGeneratingToastText = (type, isAiVideoPromptFlow = false) => {
+  if (isAiVideoPromptFlow) return '提示词生成中，请稍候';
+  return isMusicInstructionSetType(type) ? '歌曲方案生成中，请稍候' : '文案生成中，请稍候';
+};
 
-const buildRequestPromptByType = (prompt, type) => {
+const getChatPageCopy = ({ isMusicInstructionSet = false, isAiVideoPromptFlow = false } = {}) => {
+  if (isAiVideoPromptFlow) {
+    return {
+      pageDesc: '输入一个简单想法，生成可直接填入 AI 视频的提示词',
+      aiNoticeText: '生成的提示词会填入 AI 视频页的画面描述，填入后仍可手动修改',
+    };
+  }
+  if (isMusicInstructionSet) {
+    return {
+      pageDesc: '说出主题、情绪、风格或使用场景，生成可进入歌曲制作的歌词方案',
+      aiNoticeText: '本页歌词方案由人工智能辅助生成，请确认版权、品牌和使用场景后制作',
+    };
+  }
+  return {
+    pageDesc: '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案',
+    aiNoticeText: '本页文案由人工智能辅助生成，请结合实际业务核验后使用',
+  };
+};
+
+const buildRequestPromptByType = (prompt, type, isAiVideoPromptFlow = false) => {
   const promptText = getText(prompt);
 
+  if (isAiVideoPromptFlow) {
+    return [
+      '请把用户需求扩写成一段可直接用于 AI 视频模型的提示词。',
+      '描述必须包含：主体特征、主体动作、环境场景、镜头运动、构图、光线、色彩和整体风格。',
+      '使用明确、连续、可执行的视觉语言，建议 80-300 个汉字。',
+      '只输出最终提示词，不要输出标题、话题、标签、解释、建议或 Markdown 标记。',
+      '',
+      `用户需求：${promptText}`,
+    ].join('\n');
+  }
   if (!isMusicInstructionSetType(type)) return promptText;
 
   return [
@@ -203,6 +231,17 @@ const stripDefaultScriptPrompt = (prompt = '') => {
   return lines.join('\n') || topicText;
 };
 
+const getVisibleStoredPrompt = (prompt, type, isAiVideoPromptFlow = false) => {
+  const promptText = getText(prompt);
+
+  if (!isMusicInstructionSetType(type) && !isAiVideoPromptFlow) return stripDefaultScriptPrompt(promptText);
+
+  const marker = '用户需求：';
+  const markerIndex = promptText.lastIndexOf(marker);
+
+  return markerIndex > -1 ? getText(promptText.slice(markerIndex + marker.length)) : promptText;
+};
+
 const normalizeScriptFlow = (flow = {}) => {
   const source = pickText(flow.source, 'hotTopic');
   const topic = stripDefaultScriptPrompt(pickText(flow.topic, flow.title, flow.keyword));
@@ -297,43 +336,13 @@ const getPayload = (response = {}) => {
   return payload.data || payload;
 };
 
-const parsePlanNumber = (value) => {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+const getResponseHeader = (response = {}, headerName = '') => {
+  const headers = response.header || response.headers || {};
+  const targetName = getText(headerName).toLowerCase();
+  const matchedKey = Object.keys(headers).find((key) => getText(key).toLowerCase() === targetName);
 
-  const text = getText(value).replace(/,/g, '');
-
-  if (/不限|无限|unlimited/i.test(text)) return Infinity;
-
-  const match = text.match(/-?\d+(?:\.\d+)?/);
-
-  return match ? Number(match[0]) : null;
+  return matchedKey ? getText(headers[matchedKey]) : '';
 };
-
-const getNumberByKeys = (item = {}, keys = []) => {
-  let index = 0;
-
-  while (index < keys.length) {
-    const value = parsePlanNumber(item[keys[index]]);
-
-    if (value !== null) return value;
-    index += 1;
-  }
-
-  return null;
-};
-
-const getUserPlan = (data = {}) => {
-  const user = data.user || data.user_info || data.userInfo || {};
-  const plan = data.user_plan || data.userPlan || data.plan || user.user_plan || user.userPlan || user.plan;
-
-  if (plan) return plan;
-  if (getNumberByKeys(data, VIDEO_REMAINING_KEYS) !== null) return data;
-
-  return null;
-};
-
-const getVideoRemaining = (plan = {}) => getNumberByKeys(plan, VIDEO_REMAINING_KEYS);
 
 const buildFallbackScript = (prompt) => {
   const promptText = getText(prompt);
@@ -923,6 +932,51 @@ const parseScriptText = (text) => {
   };
 };
 
+const stripScenePrefix = (line = '') =>
+  getText(line)
+    .replace(/^\s*(?:分镜|镜头|场景|片段)\s*[第]?\s*[0-9０-９一二三四五六七八九十百]*\s*[）).、:：-]?\s*/i, '')
+    .replace(/^\s*\d+\s*[.、)]\s*/, '')
+    .trim();
+
+const stripContentPrefix = (line = '') =>
+  getText(line).replace(/^\s*(?:【?(?:文案|正文|内容|口播)】?)\s*[:：]?\s*/i, '').trim();
+
+const isMetaScriptLine = (line = '') => /^\s*(?:【?(?:标题|话题|标签)】?)\s*[:：]/i.test(getText(line));
+const SCENE_MARKER_PATTERN = '(?:分镜|镜头|场景|片段)\\s*[第]?\\s*[0-9０-９一二三四五六七八九十百]*\\s*[）).、:：-]?';
+const CONTENT_MARKER_PATTERN = '【?(?:文案|正文|内容|口播)】?\\s*[:：]?';
+
+const getProductionContentLine = (line = '') => {
+  const text = getText(line);
+
+  if (!isMetaScriptLine(text)) return text;
+
+  const contentIndex = text.search(new RegExp(CONTENT_MARKER_PATTERN, 'i'));
+  const sceneIndex = text.search(new RegExp(SCENE_MARKER_PATTERN, 'i'));
+  const indexes = [contentIndex, sceneIndex].filter((index) => index > -1);
+
+  if (!indexes.length) return '';
+
+  return text.slice(Math.min(...indexes));
+};
+
+const cleanProductionTopicText = (topic = '') =>
+  getText(topic)
+    .split(/\r?\n/)
+    .map((line) =>
+      getText(line)
+        .replace(/^\s*(?:【?(?:话题|标签|风格)】?)\s*[:：]?\s*/i, '')
+        .split(new RegExp(`(?:${CONTENT_MARKER_PATTERN}|${SCENE_MARKER_PATTERN}|标题\\s*[:：])`, 'i'))[0]
+        .trim(),
+    )
+    .filter(Boolean)[0] || '';
+
+const cleanProductionScriptContent = (content = '') =>
+  `${content || ''}`
+    .split(/\r?\n/)
+    .map((line) => stripScenePrefix(stripContentPrefix(getProductionContentLine(line))))
+    .filter(Boolean)
+    .join('\n');
+
 const extractConversationId = (response = {}) => {
   const payload = getPayload(response);
   const conversation = payload.conversation || payload.item || {};
@@ -1033,7 +1087,42 @@ const normalizeScriptResult = (response, prompt) => {
   };
 };
 
-const canMakeFromScript = (script = {}) => Boolean(getText(script.title) && getText(script.content));
+const canMakeFromScript = (script = {}) => {
+  const source = script || {};
+
+  return Boolean(getText(source.content));
+};
+
+const getScriptContent = (script = {}) => {
+  const source = script || {};
+
+  return getText(source.content);
+};
+
+const getProductionScriptFromMessage = (message = {}) => {
+  const script = message.script || {};
+  const parsedScript = parseScriptText(message.text);
+  const rawContent = getScriptContent(script) || getScriptContent(parsedScript);
+  const content = cleanProductionScriptContent(rawContent);
+  const title = getText(script.title || parsedScript.title);
+  const topic = cleanProductionTopicText(script.topic || parsedScript.topic);
+
+  return {
+    title,
+    topic,
+    content,
+    rawContent,
+  };
+};
+
+const splitScriptScenes = (content = '') =>
+  `${content || ''}`
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split(new RegExp(`\\n{2,}|\\n(?=\\s*\\d+[.、)])|(?=\\s*${SCENE_MARKER_PATTERN})`, 'i'))
+    .map(cleanProductionScriptContent)
+    .filter(Boolean)
+    .map((sceneContent) => ({ content: sceneContent }));
 
 const hasUsableScriptResult = (response, prompt) => {
   const payload = getPayload(response);
@@ -1366,6 +1455,7 @@ const normalizeChatMessage = (message = {}) => {
   const text = Array.isArray(message.content)
     ? getText(message.content[0] && message.content[0].data)
     : getText(message.text || message.content);
+  const script = message.script || null;
 
   return {
     ...message,
@@ -1376,8 +1466,8 @@ const normalizeChatMessage = (message = {}) => {
     thinkingText: getText(message.thinkingText),
     content: message.status === 'pending' ? [] : buildContentList(text),
     status: message.status || '',
-    canMake: Boolean(message.canMake),
-    script: message.script || null,
+    canMake: Boolean(message.canMake || canMakeFromScript(script)),
+    script,
   };
 };
 
@@ -1387,7 +1477,7 @@ const getInitialChatMessages = (options = {}) => {
   return [
     {
       role: 'ai',
-      content: getDefaultPromptByType(options.instructionSetType),
+      content: getDefaultPromptByType(options.instructionSetType, options.isAiVideoPromptFlow),
     },
   ].map((message) =>
     normalizeChatMessage({
@@ -1405,8 +1495,11 @@ Page({
     instructionSetType: '文案创作',
     instructionSetTypeLabel: '文案创作',
     isMusicInstructionSet: false,
+    isAiVideoPromptFlow: false,
     pageDesc: '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案',
     aiNoticeText: '本页文案由人工智能辅助生成，请结合实际业务核验后使用',
+    inputPlaceholder: '输入你想生成的文案需求',
+    voiceIdleText: '说出文案需求',
     instructionSetDesc: '',
     instructionSetFeatures: [],
     agentIconUrl: '',
@@ -1428,6 +1521,8 @@ Page({
     scrollIntoView: '',
     scrollTop: 0,
     scrollWithAnimation: true,
+    isRestoringConversation: false,
+    isRestoredConversation: false,
   },
 
   speechManager: null,
@@ -1448,6 +1543,7 @@ Page({
     wx.removeStorageSync(DRAFT_STORAGE_KEY);
 
     const routeOptions = options || {};
+    const routeConversationId = decodeQueryText(routeOptions.conversationId || routeOptions.conversation_id);
     const instructionSetId = decodeQueryText(
       routeOptions.instructionSetId || routeOptions.instruction_set_id || routeOptions.id,
     );
@@ -1465,6 +1561,8 @@ Page({
       agentContext.name,
       routeInstructionSetTitle,
     );
+    const isAiVideoPromptFlow =
+      decodeQueryText(routeOptions.source) === 'aiVideoPrompt' || isAiVideoPromptAssistantTitle(instructionSetTitle);
     const instructionSetDesc = pickText(
       agentContext.description,
       agentContext.desc,
@@ -1489,6 +1587,7 @@ Page({
     );
     const instructionSetTypeMeta = getInstructionSetTypeMeta(instructionSetType);
     const isMusicInstructionSet = isMusicInstructionSetType(instructionSetType);
+    const pageCopy = getChatPageCopy({ isMusicInstructionSet, isAiVideoPromptFlow });
     const instructionSetFeatures = normalizeFeaturePoints(
       agentContext.featurePoints,
       agentContext.feature_points,
@@ -1527,21 +1626,28 @@ Page({
       instructionSetType,
       instructionSetTypeLabel: instructionSetTypeMeta.label,
       isMusicInstructionSet,
-      pageDesc: isMusicInstructionSet
-        ? '说出主题、情绪、风格或使用场景，生成可进入歌曲制作的歌词方案'
-        : '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案',
-      aiNoticeText: isMusicInstructionSet
-        ? '本页歌词方案由人工智能辅助生成，请确认版权、品牌和使用场景后制作'
-        : '本页文案由人工智能辅助生成，请结合实际业务核验后使用',
+      isAiVideoPromptFlow,
+      pageDesc: pageCopy.pageDesc,
+      aiNoticeText: pageCopy.aiNoticeText,
+      inputPlaceholder: isAiVideoPromptFlow ? '输入你想生成的画面，例如产品、人物、动作或氛围' : '输入你想生成的文案需求',
+      voiceIdleText: isAiVideoPromptFlow ? '说出画面需求' : '说出文案需求',
       instructionSetDesc,
       instructionSetFeatures,
       agentIconUrl,
       title: instructionSetTitle || this.data.title,
       flowTopic: scriptFlow ? scriptFlow.topic : '',
     });
+
+    if (routeConversationId) {
+      await this.restoreConversation(routeConversationId);
+      this.initSpeechRecognition();
+      return;
+    }
+
     this.startNewConversation({
       avatarUrl: agentIconUrl,
       instructionSetType,
+      isAiVideoPromptFlow,
     });
     this.initSpeechRecognition();
 
@@ -1550,11 +1656,11 @@ Page({
       this.fillTextInput(autoPrompt, {
         focus: true,
       });
-      if (!isMusicInstructionSet) await this.ensureVideoQuota();
+      if (!isMusicInstructionSet && !isAiVideoPromptFlow) await this.ensureVideoQuota();
       return;
     }
 
-    if (!isMusicInstructionSet) await this.ensureVideoQuota();
+    if (!isMusicInstructionSet && !isAiVideoPromptFlow) await this.ensureVideoQuota();
   },
 
   onUnload() {
@@ -1593,6 +1699,10 @@ Page({
       hideDefaultPrompt: Boolean(options.hideDefaultPrompt),
       avatarUrl: options.avatarUrl || this.data.agentIconUrl,
       instructionSetType: options.instructionSetType || this.data.instructionSetType,
+      isAiVideoPromptFlow:
+        options.isAiVideoPromptFlow === undefined
+          ? this.data.isAiVideoPromptFlow
+          : Boolean(options.isAiVideoPromptFlow),
     });
 
     this.setData({
@@ -1601,41 +1711,167 @@ Page({
       generatedTitle: '',
       generatedTopic: '',
       generatedContent: '',
+      isRestoringConversation: false,
+      isRestoredConversation: false,
       scrollIntoView: chatMessages.length ? `msg-${chatMessages.length - 1}` : '',
     });
   },
 
-  async getCurrentUserPlan() {
-    const localInfo = wx.getStorageSync('user_info') || {};
-    const localPlan = getUserPlan(localInfo);
+  async restoreConversation(conversationId) {
+    const recordId = getText(conversationId);
 
-    if (!wx.getStorageSync('access_token')) return localPlan;
+    if (!recordId) {
+      this.startNewConversation();
+      return;
+    }
+
+    this.setData({
+      chatMessages: [],
+      conversationId: recordId,
+      isRestoringConversation: true,
+      isRestoredConversation: false,
+    });
+
+    try {
+      const response = await request(`${CHAT_CONVERSATIONS_ENDPOINT}/${encodeURIComponent(recordId)}`, 'GET');
+      const payload = getPayload(response);
+      const conversation = payload.conversation || payload.item || {};
+      const instructionSet = conversation.instruction_set || conversation.instructionSet || {};
+      const instructionSetId = pickText(
+        conversation.instruction_set_id,
+        conversation.instructionSetId,
+        conversation.prompt_id,
+        conversation.promptId,
+        instructionSet.id,
+        this.data.instructionSetId,
+      );
+      const instructionSetTitle = pickText(
+        instructionSet.name,
+        instructionSet.title,
+        conversation.instruction_set_name,
+        this.data.instructionSetTitle,
+      );
+      const instructionSetType = normalizeInstructionSetType(
+        pickText(
+          instructionSet.type,
+          conversation.instruction_set_type,
+          conversation.instructionSetType,
+          this.data.instructionSetType,
+        ),
+      );
+      const typeMeta = getInstructionSetTypeMeta(instructionSetType);
+      const isMusicInstructionSet = isMusicInstructionSetType(instructionSetType);
+      const isAiVideoPromptFlow =
+        this.data.isAiVideoPromptFlow || isAiVideoPromptAssistantTitle(instructionSetTitle);
+      const pageCopy = getChatPageCopy({
+        isMusicInstructionSet,
+        isAiVideoPromptFlow,
+      });
+      const agentIconUrl =
+        normalizeOptionalImageUrl(
+          pickImageText(instructionSet.icon, instructionSet.icon_url, instructionSet.iconUrl),
+        ) || this.data.agentIconUrl;
+      const rawMessages = payload.messages || payload.messageList || payload.message_list || [];
+      const messages = (Array.isArray(rawMessages) ? rawMessages : [])
+        .map((message) => {
+          const roleText = getText(message.role || message.messageRole || message.senderRole).toLowerCase();
+          const role = roleText === 'user' ? 'user' : 'assistant';
+          const rawText = pickText(message.content, message.text, message.message);
+          const text =
+            role === 'user' ? getVisibleStoredPrompt(rawText, instructionSetType, isAiVideoPromptFlow) : rawText;
+          const script = role === 'assistant' && text ? parseScriptText(text) : null;
+
+          if (!text || !['user', 'assistant', 'ai', 'bot', 'model'].includes(roleText)) return null;
+
+          return normalizeChatMessage({
+            id: message.id,
+            role,
+            text,
+            script,
+            canMake: role === 'assistant' && canMakeFromScript(script),
+            avatarUrl: agentIconUrl,
+          });
+        })
+        .filter(Boolean);
+      const latestAssistantMessage = messages
+        .slice()
+        .reverse()
+        .find((message) => message.role === 'assistant' && message.script);
+      const latestScript = (latestAssistantMessage && latestAssistantMessage.script) || {};
+      const restoredMessages = messages.length
+        ? messages
+        : getInitialChatMessages({
+            avatarUrl: agentIconUrl,
+            instructionSetType,
+            isAiVideoPromptFlow,
+          });
+
+      this.setData({
+        title: instructionSetTitle || this.data.title,
+        instructionSetId,
+        instructionSetTitle,
+        instructionSetType,
+        instructionSetTypeLabel: typeMeta.label,
+        isMusicInstructionSet,
+        isAiVideoPromptFlow,
+        pageDesc: pageCopy.pageDesc,
+        aiNoticeText: pageCopy.aiNoticeText,
+        inputPlaceholder: isAiVideoPromptFlow
+          ? '输入你想生成的画面，例如产品、人物、动作或氛围'
+          : '输入你想生成的文案需求',
+        voiceIdleText: isAiVideoPromptFlow ? '说出画面需求' : '说出文案需求',
+        agentIconUrl,
+        chatMessages: restoredMessages,
+        conversationId: pickText(conversation.id, recordId),
+        generatedTitle: getText(latestScript.title),
+        generatedTopic: getText(latestScript.topic),
+        generatedContent: getText(latestScript.content),
+        isRestoringConversation: false,
+        isRestoredConversation: true,
+        scrollIntoView: restoredMessages.length ? `msg-${restoredMessages.length - 1}` : '',
+      });
+      this.scrollChatToBottom({ animated: false, immediate: true });
+    } catch (error) {
+      const errorText = pickText(
+        error && error.data && (error.data.msg || error.data.message || error.data.error),
+        error && (error.message || error.errMsg),
+        '生成记录加载失败',
+      );
+
+      this.startNewConversation({
+        avatarUrl: this.data.agentIconUrl,
+        instructionSetType: this.data.instructionSetType,
+      });
+      this.showToast(errorText);
+    }
+  },
+
+  async getCurrentPointsBalance() {
+    const localInfo = wx.getStorageSync('user_info') || {};
+    const localPoints = getPointsBalance(localInfo);
+
+    if (!wx.getStorageSync('access_token')) return localPoints;
 
     try {
       const response = await request(USER_INFO_URL, 'GET');
       const payload = getPayload(response) || {};
-      const remotePlan = getUserPlan(payload) || localPlan;
+      const remotePoints = getPointsBalance(payload);
 
-      if (remotePlan) {
-        wx.setStorageSync('user_info', {
-          ...localInfo,
-          ...payload,
-          user_plan: remotePlan,
-          userPlan: remotePlan,
-        });
-      }
+      wx.setStorageSync('user_info', {
+        ...localInfo,
+        ...payload,
+      });
 
-      return remotePlan;
+      return remotePoints === null ? localPoints : remotePoints;
     } catch (err) {
-      return localPlan;
+      return localPoints;
     }
   },
 
   async ensureVideoQuota() {
-    const plan = await this.getCurrentUserPlan();
-    const remaining = getVideoRemaining(plan || {});
+    const points = await this.getCurrentPointsBalance();
 
-    if (remaining === null || remaining >= 1) return true;
+    if (points === null || points > 0) return true;
 
     this.showPlanPurchasePrompt();
     return false;
@@ -1646,9 +1882,9 @@ Page({
 
     this.quotaModalVisible = true;
     wx.showModal({
-      title: '视频次数不足',
-      content: '当前视频剩余条数不足，请购买套餐后再生成文案。',
-      confirmText: '去购买',
+      title: '积分不足',
+      content: '当前积分不足，请先购买积分后再继续。',
+      confirmText: '购买积分',
       cancelText: '稍后',
       success: (res) => {
         if (!res.confirm) return;
@@ -1776,7 +2012,7 @@ Page({
 
   editUserMessage(e) {
     if (this.data.isGeneratingScript) {
-      this.showToast(getGeneratingToastText(this.data.instructionSetType));
+      this.showToast(getGeneratingToastText(this.data.instructionSetType, this.data.isAiVideoPromptFlow));
       return;
     }
 
@@ -2005,6 +2241,11 @@ Page({
   },
 
   async generateScriptFromPrompt(prompt, options = {}) {
+    if (this.data.isRestoringConversation) {
+      this.showToast('生成记录恢复中，请稍候');
+      return;
+    }
+
     if (this.data.isGeneratingScript) return;
     const cleanPrompt = stripDefaultScriptPrompt(prompt);
 
@@ -2013,7 +2254,7 @@ Page({
       return;
     }
 
-    if (!options.skipQuotaCheck && !this.data.isMusicInstructionSet) {
+    if (!options.skipQuotaCheck && !this.data.isMusicInstructionSet && !this.data.isAiVideoPromptFlow) {
       const canUseVideo = await this.ensureVideoQuota();
 
       if (!canUseVideo) return;
@@ -2378,6 +2619,8 @@ Page({
         header,
         data: requestData,
         success: (res) => {
+          streamConversationId = streamConversationId || getResponseHeader(res, 'X-Conversation-Id');
+
           if (!receivedStreamChunk && res) {
             const chunkText = normalizeChunkToText(res.data, decoder);
             consumeDecodedChunk(chunkText);
@@ -2406,14 +2649,31 @@ Page({
 
   async requestScriptGeneration(prompt) {
     const conversationId = getText(this.data.conversationId);
-    const requestPrompt = buildRequestPromptByType(stripDefaultScriptPrompt(prompt), this.data.instructionSetType);
+    const requestPrompt = buildRequestPromptByType(
+      stripDefaultScriptPrompt(prompt),
+      this.data.instructionSetType,
+      this.data.isAiVideoPromptFlow,
+    );
 
     return this.streamConversationMessage(requestPrompt, conversationId);
   },
 
+  handleNavbarBack() {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+
+    if (pages.length > 1) {
+      wx.navigateBack();
+      return;
+    }
+
+    wx.switchTab({
+      url: '/pages/message/index',
+    });
+  },
+
   onVoicePressStart() {
     if (this.data.isGeneratingScript) {
-      this.showToast(getGeneratingToastText(this.data.instructionSetType));
+      this.showToast(getGeneratingToastText(this.data.instructionSetType, this.data.isAiVideoPromptFlow));
       return;
     }
 
@@ -2598,6 +2858,36 @@ Page({
     this.recordTimer = null;
   },
 
+  fillAiVideoPrompt(e) {
+    const index = Number(e && e.currentTarget && e.currentTarget.dataset.index);
+    const message = this.data.chatMessages[index] || {};
+    const script = getProductionScriptFromMessage(message);
+    const prompt = getText(script.content || script.rawContent || message.text);
+
+    if (!prompt) {
+      this.showToast('请先生成提示词');
+      return;
+    }
+
+    setAiVideoPromptPrefill({
+      prompt: prompt.slice(0, 2000),
+      instructionSetId: this.data.instructionSetId,
+      instructionSetTitle: this.data.instructionSetTitle,
+      conversationId: this.data.conversationId,
+      source: 'videoChat',
+    });
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+    const previousPage = pages[pages.length - 2];
+
+    if (previousPage && previousPage.route === 'pages/aiVideo/index') {
+      wx.navigateBack();
+      return;
+    }
+    wx.navigateTo({
+      url: '/pages/aiVideo/index?prefill=1&source=videoChat',
+    });
+  },
+
   goMakeMusic(e) {
     const index = Number(e && e.currentTarget && e.currentTarget.dataset.index);
     const message = this.data.chatMessages[index] || {};
@@ -2629,16 +2919,19 @@ Page({
 
   goMakeVideo(e) {
     const index = Number(e && e.currentTarget && e.currentTarget.dataset.index);
-    const productionType =
-      getText(e && e.currentTarget && e.currentTarget.dataset.productionType) === 'oral' ? 'oral' : 'mix';
+    const requestedProductionType = getText(e && e.currentTarget && e.currentTarget.dataset.productionType);
     const message = this.data.chatMessages[index] || {};
-    const script = message.script || {};
-    const generatedTitle = getText(script.title);
-    const generatedTopic = getText(script.topic);
-    const generatedContent = getText(script.content);
+    const script = getProductionScriptFromMessage(message);
+    const generatedContent = script.content;
+    const productionType = ['oral', 'mix', 'professional', 'materialPackage'].includes(requestedProductionType)
+      ? requestedProductionType
+      : 'professional';
+    const generatedTitle = script.title;
+    const generatedTopic = cleanProductionTopicText(script.topic);
+    const scenes = splitScriptScenes(script.rawContent || generatedContent);
 
-    if (!generatedTitle || !generatedContent) {
-      this.showToast('请先生成包含标题和内容的结果');
+    if (!generatedContent) {
+      this.showToast('请先生成可制作的文案');
       return;
     }
 
@@ -2654,17 +2947,15 @@ Page({
       topic: generatedTopic,
       script: generatedContent,
       content: generatedContent,
+      scenes,
       createdAt: Date.now(),
     });
     wx.navigateTo({
-      url:
-        productionType === 'oral'
-          ? `/pages/mixVideoProduction/index?mode=create&source=videoManager&prefill=1&instructionSetType=${encodeURIComponent(
-              this.data.instructionSetType,
-            )}`
-          : `/pages/mixVideoProduction/index?mode=create&source=videoChat&prefill=1&instructionSetType=${encodeURIComponent(
-              this.data.instructionSetType,
-            )}`,
+      url: `/pages/mixVideoProduction/index?mode=create&source=${
+        productionType === 'oral' ? 'videoManager' : 'videoChat'
+      }&productionType=${encodeURIComponent(productionType)}&prefill=1&instructionSetType=${encodeURIComponent(
+        this.data.instructionSetType,
+      )}`,
     });
   },
 

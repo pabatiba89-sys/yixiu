@@ -249,7 +249,7 @@ page {
     align-items: flex-start;
     justify-content: space-between;
     gap: 18rpx;
-    margin-bottom: 18rpx;
+    margin-bottom: 12rpx;
   }
 
   &__title {
@@ -286,83 +286,164 @@ page {
     flex: 0 0 auto;
   }
 
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  &__balance {
+    padding: 8rpx 0 18rpx;
+  }
+
+  &__balance-label {
+    color: @gy2;
+    font-size: 22rpx;
+    font-weight: 650;
+    line-height: 32rpx;
+  }
+
+  &__balance-value {
+    display: flex;
+    align-items: baseline;
     gap: 12rpx;
+    margin-top: 0;
   }
 
-  &__item {
-    min-width: 0;
-    padding: 16rpx 12rpx;
-    border: 1rpx solid rgba(255, 255, 255, 0.82);
-    border-radius: 20rpx;
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(238, 252, 248, 0.88)), #ffffff;
-    box-shadow:
-      0 12rpx 22rpx rgba(7, 42, 48, 0.07),
-      0 3rpx 0 rgba(194, 225, 220, 0.5),
-      inset 0 2rpx 0 rgba(255, 255, 255, 0.92);
+  &__balance-value text:first-child {
+    color: @gy1;
+    font-size: 64rpx;
+    font-weight: 850;
+    line-height: 76rpx;
   }
 
-  &__item-head {
+  &__balance-value text:last-child {
+    color: @brand7-active;
+    font-size: 24rpx;
+    font-weight: 700;
+    line-height: 36rpx;
+  }
+
+  &__estimate {
     display: flex;
     align-items: center;
-    gap: 8rpx;
-    min-width: 0;
+    gap: 14rpx;
+    min-height: 84rpx;
+    padding: 14rpx 16rpx;
+    border-radius: 14rpx;
+    background: linear-gradient(135deg, #073b43, #087d72);
+    box-shadow: 0 10rpx 22rpx rgba(7, 61, 67, 0.16);
+    box-sizing: border-box;
   }
 
-  &__icon {
+  &__estimate-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 48rpx;
-    height: 48rpx;
-    border-radius: 16rpx;
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), @brand7-light), #ffffff;
-    box-shadow:
-      0 8rpx 14rpx rgba(18, 214, 173, 0.1),
-      inset 0 1rpx 0 rgba(255, 255, 255, 0.92);
+    width: 52rpx;
+    height: 52rpx;
+    border-radius: 10rpx;
+    background: rgba(255, 255, 255, 0.14);
     flex: 0 0 auto;
   }
 
-  &__name {
-    color: @gy2;
-    font-size: 23rpx;
-    font-weight: 650;
-    line-height: 32rpx;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__numbers {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6rpx;
-    margin-top: 16rpx;
-  }
-
-  &__number {
+  &__estimate-copy {
     min-width: 0;
   }
 
-  &__number text {
-    display: block;
-    text-align: center;
+  &__estimate-title {
+    color: #ffffff;
+    font-size: 23rpx;
+    font-weight: 650;
+    line-height: 32rpx;
+
+    text {
+      color: #8ff2d9;
+      font-size: 30rpx;
+      font-weight: 850;
+    }
   }
 
-  &__number text:first-child {
-    color: @gy1;
-    font-size: 30rpx;
-    font-weight: 750;
-    line-height: 38rpx;
-  }
-
-  &__number text:last-child {
+  &__estimate-desc {
     margin-top: 2rpx;
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 18rpx;
+    line-height: 28rpx;
+  }
+
+  &__rules {
+    margin-top: 16rpx;
+    padding: 14rpx 0 2rpx;
+    border-top: 1rpx solid rgba(194, 225, 220, 0.72);
+  }
+
+  &__rules-title {
+    margin-bottom: 8rpx;
     color: @gy3;
     font-size: 20rpx;
-    line-height: 28rpx;
+    font-weight: 650;
+    line-height: 30rpx;
+  }
+
+  &__rules-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8rpx;
+    margin-top: 8rpx;
+
+    text {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 40rpx;
+      padding: 4rpx 5rpx;
+      border: 1rpx solid rgba(194, 225, 220, 0.74);
+      border-radius: 8rpx;
+      background: rgba(255, 255, 255, 0.58);
+      color: @gy2;
+      font-size: 18rpx;
+      line-height: 26rpx;
+      text-align: center;
+      box-sizing: border-box;
+    }
+  }
+
+  &__links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 16rpx;
+    border-top: 1rpx solid rgba(194, 225, 220, 0.72);
+  }
+
+  &__link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    height: 74rpx;
+    padding: 0 10rpx;
+    box-sizing: border-box;
+
+    &:first-child {
+      padding-left: 0;
+      padding-right: 18rpx;
+      border-right: 1rpx solid rgba(194, 225, 220, 0.72);
+    }
+
+    &:last-child {
+      padding-left: 18rpx;
+      padding-right: 0;
+    }
+  }
+
+  &__link--hover {
+    opacity: 0.66;
+  }
+
+  &__link-main {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 8rpx;
+    color: @gy1;
+    font-size: 22rpx;
+    font-weight: 650;
+    line-height: 32rpx;
   }
 }
 

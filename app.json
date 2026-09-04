@@ -3,18 +3,38 @@
     "pages/home/index",
     "pages/hotTracking/index",
     "pages/message/index",
-    "pages/my/index"
+    "pages/my/index",
+    "pages/billing/orders/index",
+    "pages/billing/orders/detail",
+    "pages/billing/points/index",
+    "pages/billing/points/detail",
+    "pages/agent/index"
   ],
   "usingComponents": {
     "t-toast": "tdesign-miniprogram/toast/toast"
   },
   "plugins": {
     "WechatSI": {
-      "version": "0.3.7",
+      "version": "0.3.10",
       "provider": "wx069ba97219f66d99"
     }
   },
   "subpackages": [
+    {
+      "root": "pages/copywritingHistory",
+      "name": "copywritingHistory",
+      "pages": [
+        "index"
+      ]
+    },
+    {
+      "root": "pages/notice",
+      "name": "notice",
+      "pages": [
+        "index",
+        "detail"
+      ]
+    },
     {
       "root": "pages/chat",
       "name": "chat",
@@ -41,7 +61,8 @@
       "name": "aihumanList",
       "pages": [
         "index",
-        "detail"
+        "detail",
+        "smartPackaging"
       ]
     },
     {
@@ -78,6 +99,14 @@
       "name": "musicVoiceCreate",
       "pages": [
         "index"
+      ]
+    },
+    {
+      "root": "pages/aiVideo",
+      "name": "aiVideo",
+      "pages": [
+        "index",
+        "detail"
       ]
     },
     {

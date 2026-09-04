@@ -1,0 +1,275 @@
+<t-navbar title="AI 视频生成" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="ai-video">
+  <view class="ai-video__hero">
+    <view class="ai-video__eyebrow">AI VIDEO STUDIO</view>
+    <view class="ai-video__hero-title">让灵感直接成为镜头</view>
+    <view class="ai-video__hero-desc">支持文字、首尾帧与多模态参考，提交前自动试算积分</view>
+  </view>
+
+  <view class="ai-video__views">
+    <view
+      wx:for="{{views}}"
+      wx:key="value"
+      class="ai-video__view {{activeView === item.value ? 'ai-video__view--active' : ''}}"
+      data-view="{{item.value}}"
+      bind:tap="switchView"
+    >
+      {{item.label}}
+    </view>
+  </view>
+
+  <block wx:if="{{activeView === 'create'}}">
+    <view class="ai-video__panel">
+      <view class="ai-video__panel-head">
+        <view>
+          <view class="ai-video__panel-title">选择模型</view>
+          <view class="ai-video__panel-desc">Fast 适合快速试片，标准版更重视质量</view>
+        </view>
+        <t-icon wx:if="{{isLoadingModels}}" name="loading" size="32rpx" color="#00a884" />
+      </view>
+      <scroll-view class="ai-video__model-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="ai-video__model-row">
+          <view
+            wx:for="{{models}}"
+            wx:key="key"
+            class="ai-video__model {{selectedModelKey === item.key ? 'ai-video__model--active' : ''}}"
+            data-key="{{item.key}}"
+            bind:tap="selectModel"
+          >
+            <view class="ai-video__model-name">{{item.shortName}}</view>
+            <view class="ai-video__model-tag">{{item.tag}}</view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="ai-video__panel">
+      <view class="ai-video__panel-title">生成方式</view>
+      <view class="ai-video__chips">
+        <view
+          wx:for="{{modeOptions}}"
+          wx:key="value"
+          class="ai-video__chip {{selectedMode === item.value ? 'ai-video__chip--active' : ''}}"
+          data-mode="{{item.value}}"
+          bind:tap="selectMode"
+        >
+          {{item.label}}
+        </view>
+      </view>
+
+      <view class="ai-video__prompt-head">
+        <view class="ai-video__field-label">画面描述</view>
+        <view class="ai-video__prompt-sources">
+          <view
+            class="ai-video__prompt-source {{promptSource === 'manual' ? 'ai-video__prompt-source--active' : ''}}"
+            data-source="manual"
+            bind:tap="selectPromptSource"
+          >手动填写</view>
+          <view
+            class="ai-video__prompt-source ai-video__prompt-source--ai {{promptSource === 'ai' ? 'ai-video__prompt-source--active' : ''}}"
+            data-source="ai"
+            bind:tap="selectPromptSource"
+          >
+            <t-icon name="edit-1" size="24rpx" color="{{promptSource === 'ai' ? '#ffffff' : '#00a884'}}" />
+            <text>提示词助手</text>
+          </view>
+        </view>
+      </view>
+      <view class="ai-video__textarea">
+        <t-textarea
+          disableDefaultPadding="{{true}}"
+          indicator
+          maxlength="2000"
+          placeholder="描述主体、动作、场景、镜头和光线。例如：一位女性穿过霓虹城市街道，跟拍镜头，雨夜反光，电影质感。"
+          value="{{prompt}}"
+          bind:change="onPromptChange"
+        />
+      </view>
+    </view>
+
+    <view wx:if="{{selectedMode === 'image-to-video' || selectedMode === 'first-last-frame'}}" class="ai-video__panel">
+      <view class="ai-video__panel-title">关键帧</view>
+      <view class="ai-video__panel-desc">首帧必填；支持的模型可选尾帧，用于约束结束画面</view>
+      <view class="ai-video__frames {{selectedMode === 'image-to-video' ? 'ai-video__frames--single' : ''}}">
+        <view class="ai-video__frame">
+          <view wx:if="{{firstFrame}}" class="ai-video__frame-preview">
+            <image src="{{firstFrame.url || firstFrame.path}}" mode="aspectFill" />
+            <view wx:if="{{firstFrame.uploading}}" class="ai-video__uploading">上传中</view>
+            <view class="ai-video__remove" data-slot="first" catch:tap="removeFrame">×</view>
+          </view>
+          <view wx:else class="ai-video__frame-empty" data-slot="first" bind:tap="chooseFrame">
+            <t-icon name="image-add" size="44rpx" color="#00a884" />
+            <text>上传首帧</text>
+          </view>
+        </view>
+        <view wx:if="{{selectedMode === 'first-last-frame'}}" class="ai-video__frame">
+          <view wx:if="{{lastFrame}}" class="ai-video__frame-preview">
+            <image src="{{lastFrame.url || lastFrame.path}}" mode="aspectFill" />
+            <view wx:if="{{lastFrame.uploading}}" class="ai-video__uploading">上传中</view>
+            <view class="ai-video__remove" data-slot="last" catch:tap="removeFrame">×</view>
+          </view>
+          <view wx:else class="ai-video__frame-empty" data-slot="last" bind:tap="chooseFrame">
+            <t-icon name="image-add" size="44rpx" color="#00a884" />
+            <text>上传尾帧</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{selectedMode === 'reference-to-video'}}" class="ai-video__panel">
+      <view class="ai-video__panel-title">参考素材</view>
+      <view class="ai-video__panel-desc">用图片控制角色和风格，用视频控制动作与运镜；参考音频从声音克隆中选择</view>
+
+      <view class="ai-video__reference-head">
+        <view class="ai-video__field-label">参考图片 {{referenceImages.length}} / {{referenceLimits.image}}</view>
+        <view class="ai-video__add-link" bind:tap="addReferenceImage">+ 添加</view>
+      </view>
+      <view wx:if="{{referenceImages.length}}" class="ai-video__asset-list">
+        <view wx:for="{{referenceImages}}" wx:key="id" class="ai-video__asset">
+          <image class="ai-video__asset-image" src="{{item.url || item.path}}" mode="aspectFill" />
+          <view class="ai-video__asset-name">{{item.uploading ? '上传中' : item.name}}</view>
+          <view class="ai-video__asset-remove" data-type="image" data-id="{{item.id}}" bind:tap="removeReference">×</view>
+        </view>
+      </view>
+
+      <view class="ai-video__reference-head">
+        <view class="ai-video__field-label">参考视频 {{referenceVideos.length}} / {{referenceLimits.video}}</view>
+        <view class="ai-video__add-link" bind:tap="addReferenceVideo">+ 添加</view>
+      </view>
+      <view wx:if="{{referenceVideos.length}}" class="ai-video__file-list">
+        <view wx:for="{{referenceVideos}}" wx:key="id" class="ai-video__file">
+          <t-icon name="video" size="34rpx" color="#7b5cff" />
+          <view class="ai-video__file-copy">
+            <view class="ai-video__file-name">{{item.uploading ? '上传中…' : item.name}}</view>
+            <view class="ai-video__file-meta">{{item.duration ? item.duration + ' 秒' : '读取时长中'}}</view>
+          </view>
+          <view class="ai-video__file-remove" data-type="video" data-id="{{item.id}}" bind:tap="removeReference">删除</view>
+        </view>
+      </view>
+
+      <block wx:if="{{referenceLimits.audio}}">
+        <view class="ai-video__reference-head">
+          <view class="ai-video__field-label">参考音频 {{referenceAudios.length}} / {{referenceLimits.audio}}</view>
+          <view class="ai-video__add-link" bind:tap="addReferenceAudio">+ 从声音克隆选择</view>
+        </view>
+        <view wx:if="{{referenceAudios.length}}" class="ai-video__file-list">
+          <view wx:for="{{referenceAudios}}" wx:key="id" class="ai-video__file">
+            <t-icon name="sound" size="34rpx" color="#e44d5e" />
+            <view class="ai-video__file-copy">
+              <view class="ai-video__file-name">{{item.name}}</view>
+            </view>
+            <view class="ai-video__file-remove" data-type="audio" data-id="{{item.id}}" bind:tap="removeReference">删除</view>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <view class="ai-video__panel">
+      <view class="ai-video__panel-title">输出设置</view>
+      <view class="ai-video__field-label">时长</view>
+      <scroll-view class="ai-video__option-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="ai-video__option-row">
+          <view
+            wx:for="{{durationOptions}}"
+            wx:key="*this"
+            class="ai-video__option {{duration === item ? 'ai-video__option--active' : ''}}"
+            data-value="{{item}}"
+            bind:tap="selectDuration"
+          >{{item}} 秒</view>
+        </view>
+      </scroll-view>
+
+      <block wx:if="{{resolutions.length}}">
+        <view class="ai-video__field-label">清晰度</view>
+        <view class="ai-video__chips">
+          <view
+            wx:for="{{resolutions}}"
+            wx:key="*this"
+            class="ai-video__chip {{resolution === item ? 'ai-video__chip--active' : ''}}"
+            data-value="{{item}}"
+            bind:tap="selectResolution"
+          >{{item}}</view>
+        </view>
+      </block>
+
+      <view class="ai-video__field-label">画面比例</view>
+      <view class="ai-video__chips">
+        <view
+          wx:for="{{aspectRatios}}"
+          wx:key="*this"
+          class="ai-video__chip {{aspectRatio === item ? 'ai-video__chip--active' : ''}}"
+          data-value="{{item}}"
+          bind:tap="selectAspectRatio"
+        >{{item}}</view>
+      </view>
+
+      <view wx:if="{{supportsAudio}}" class="ai-video__switch-row">
+        <view>
+          <view class="ai-video__switch-title">同步生成声音</view>
+          <view class="ai-video__panel-desc">让模型同时生成对白、环境声与音效</view>
+        </view>
+        <t-switch value="{{generateAudio}}" bind:change="toggleAudio" />
+      </view>
+    </view>
+
+    <view class="ai-video__quote {{quoteError ? 'ai-video__quote--error' : ''}}">
+      <view class="ai-video__quote-label">预计消耗</view>
+      <view wx:if="{{isQuoting}}" class="ai-video__quote-value">试算中…</view>
+      <view wx:elif="{{quote}}" class="ai-video__quote-main">
+        <view><text class="ai-video__quote-number">{{quote.charged_credits}}</text> 积分</view>
+        <view class="ai-video__quote-meta">原始费用 {{quote.raw_credit_cost}} · 余额 {{quote.credits_remaining}}</view>
+      </view>
+      <view wx:else class="ai-video__quote-value">{{quoteError || '填写完整后自动试算'}}</view>
+    </view>
+
+    <view class="ai-video__submit-space"></view>
+    <view class="ai-video__submit">
+      <t-button block size="large" theme="primary" loading="{{isSubmitting}}" disabled="{{isSubmitting}}" bind:tap="submitVideo">
+        {{isSubmitting ? '正在创建任务' : '生成视频'}}
+      </t-button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="ai-video__list-head">
+      <view>
+        <view class="ai-video__list-title">{{activeView === 'tasks' ? '生成任务' : '我的成品'}}</view>
+        <view class="ai-video__list-desc">{{activeView === 'tasks' ? '查看处理中、已完成和失败的全部任务' : '只展示已完成并归档的视频'}}</view>
+      </view>
+      <view class="ai-video__refresh" bind:tap="refreshRecords">
+        <t-icon name="refresh" size="34rpx" color="#00a884" />
+      </view>
+    </view>
+
+    <view wx:if="{{isLoadingRecords && !records.length}}" class="ai-video__state">
+      <t-icon name="loading" size="58rpx" color="#00a884" />
+      <view class="ai-video__state-title">视频记录加载中</view>
+    </view>
+    <view wx:elif="{{records.length}}" class="ai-video__record-list">
+      <view wx:for="{{records}}" wx:key="id" class="ai-video__record" data-index="{{index}}" bind:tap="openRecord">
+        <view class="ai-video__record-cover">
+          <image wx:if="{{item.posterUrl}}" src="{{item.posterUrl}}" mode="aspectFill" />
+          <t-icon wx:else name="video" size="56rpx" color="#ffffff" />
+          <view class="ai-video__record-status is-{{item.status}}">{{item.statusText}}</view>
+        </view>
+        <view class="ai-video__record-body">
+          <view class="ai-video__record-model">{{item.modelName}}</view>
+          <view class="ai-video__record-meta">{{item.durationText}} {{item.resolutionText}} {{item.aspectRatioText}}</view>
+          <view class="ai-video__record-prompt">{{item.prompt || '暂无视频描述'}}</view>
+          <view wx:if="{{item.errorText}}" class="ai-video__record-error">{{item.errorText}}</view>
+          <view class="ai-video__record-foot">
+            <text>{{item.createdAtText || item.taskId}}</text>
+            <text>{{item.creditsText}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="ai-video__state">
+      <t-icon name="video" size="68rpx" color="#8da1a4" />
+      <view class="ai-video__state-title">{{listError || (activeView === 'tasks' ? '暂无生成任务' : '暂无视频成品')}}</view>
+      <view class="ai-video__state-desc">{{listError ? '下拉刷新后重试' : '先去生成一条 AI 视频'}}</view>
+      <t-button theme="primary" size="medium" data-view="create" bind:tap="switchView">去生成</t-button>
+    </view>
+  </block>
+</view>

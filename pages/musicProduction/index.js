@@ -1,12 +1,13 @@
 import request from '~/api/request';
 import { requireLogin } from '~/utils/auth';
+import { getPointsBalance, isPointsInsufficientMessage } from '~/utils/points';
 
 const INPUT_TYPE_LYRICS = 'lyrics';
 const INPUT_TYPE_PROMPT = 'prompt';
 const INPUT_TYPE_INSTRUMENTAL = 'instrumental';
 const MUSIC_GENERATE_URL = '/api/music/generate';
 const MUSIC_VOICE_LIST_URL = '/api/music/voice/list';
-const USER_PLAN_URL = '/api/plan/user-plan';
+const USER_INFO_URL = '/api/user/info';
 const MUSIC_LIST_PATH = '/pages/musicGenerated/index';
 const PLAN_PURCHASE_PATH = '/pages/planPurchase/index';
 const VOICE_CREATE_PATH = '/pages/musicVoiceCreate/index';
@@ -172,13 +173,7 @@ const getErrorMessage = (err = {}, fallback = '操作失败') => {
   return getText(data.message || data.msg || data.error || data.detail || err.message || err.errMsg) || fallback;
 };
 
-const getMusicRemaining = (response = {}) => {
-  const payload = getPayload(response);
-  const userPlan = payload.user_plan || payload.userPlan || payload.plan || payload;
-  const value = userPlan.music_remaining !== undefined ? userPlan.music_remaining : userPlan.musicRemaining;
-
-  return value === undefined || value === null || value === '' ? null : Number(value);
-};
+const getResponsePointsBalance = (response = {}) => getPointsBalance(getPayload(response));
 
 const normalizeStatus = (value = '') => {
   const status = getText(value).toLowerCase() || 'processing';
@@ -219,7 +214,7 @@ Page({
     model: DEFAULT_MODEL,
     selectedVoiceId: '',
     selectedVoiceName: '不使用自建音色',
-    musicRemaining: null,
+    pointsBalance: null,
     canGenerate: false,
     isSubmitting: false,
     isLoadingPlan: false,
@@ -235,7 +230,7 @@ Page({
 
     this.applyPrefill(options);
     this.refreshPreview();
-    this.loadUserPlan();
+    this.loadPointsBalance();
     this.loadVoiceList();
   },
 
@@ -273,7 +268,7 @@ Page({
   },
 
   onPullDownRefresh() {
-    Promise.all([this.loadUserPlan(), this.loadVoiceList()])
+    Promise.all([this.loadPointsBalance(), this.loadVoiceList()])
       .then(() => wx.stopPullDownRefresh())
       .catch(() => wx.stopPullDownRefresh());
   },
@@ -493,11 +488,11 @@ Page({
 
     try {
       const response = await request(MUSIC_GENERATE_URL, 'POST', this.getPayload());
-      const musicRemaining = getMusicRemaining(response);
+      const pointsBalance = getResponsePointsBalance(response);
 
       this.setData({
         isSubmitting: false,
-        musicRemaining,
+        pointsBalance: pointsBalance === null ? this.data.pointsBalance : pointsBalance,
       });
       wx.showToast({
         title: '已提交生成',
@@ -524,11 +519,11 @@ Page({
   handleGenerateError(err) {
     const message = getErrorMessage(err, '音乐生成失败');
 
-    if (/权益|额度|次数|余额|music_remaining|insufficient/i.test(message)) {
+    if (isPointsInsufficientMessage(message)) {
       wx.showModal({
-        title: '音乐权益不足',
-        content: message || '音乐制作权益不足，请购买套餐后再继续。',
-        confirmText: '去购买',
+        title: '积分不足',
+        content: message || '当前积分不足，请先购买积分后再继续。',
+        confirmText: '购买积分',
         cancelText: '稍后',
         confirmColor: '#00a884',
         success: (res) => {
@@ -543,15 +538,15 @@ Page({
     this.showToast(message);
   },
 
-  async loadUserPlan() {
+  async loadPointsBalance() {
     this.setData({ isLoadingPlan: true });
 
     try {
-      const response = await request(USER_PLAN_URL, 'GET');
+      const response = await request(USER_INFO_URL, 'GET');
 
       this.setData({
         isLoadingPlan: false,
-        musicRemaining: getMusicRemaining(response),
+        pointsBalance: getResponsePointsBalance(response),
       });
     } catch (err) {
       this.setData({ isLoadingPlan: false });

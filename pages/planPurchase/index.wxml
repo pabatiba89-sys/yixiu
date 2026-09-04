@@ -1,28 +1,50 @@
-<t-navbar title="套餐购买" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+<t-navbar title="积分购买" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
 
 <view class="plan-page">
   <view class="plan-page__hero">
     <view class="plan-page__hero-copy">
-      <view class="plan-page__eyebrow">Creator Plan</view>
-      <view class="plan-page__title">套餐购买</view>
-      <view class="plan-page__desc">购买后额度会同步到我的页面，数字人、声音、视频和音乐制作统一管理</view>
+      <view class="plan-page__eyebrow">Creator Points</view>
+      <view class="plan-page__title">积分购买</view>
+      <view class="plan-page__desc">购买后积分会同步到我的页面，数字人、声音、图片、视频和音乐制作统一消耗积分</view>
     </view>
     <view class="plan-page__hero-icon">
       <t-icon name="gift" size="52rpx" color="#ffffff" />
     </view>
   </view>
 
+  <view class="points-rules">
+    <view class="points-rules__head">
+      <view class="points-rules__icon">
+        <t-icon name="star" size="38rpx" color="#008c74" />
+      </view>
+      <view>
+        <view class="points-rules__eyebrow">积分消耗</view>
+        <view class="points-rules__title">积分消耗规则</view>
+      </view>
+    </view>
+    <view class="points-rules__grid">
+      <view
+        wx:for="{{consumptionRules}}"
+        wx:key="key"
+        class="points-rules__item"
+      >
+        <text class="points-rules__label">{{item.label}}</text>
+        <text class="points-rules__value">{{item.value}}</text>
+      </view>
+    </view>
+  </view>
+
   <view wx:if="{{isLoading}}" class="plan-page__state">
     <t-icon name="loading" size="58rpx" color="#00a884" />
-    <view class="plan-page__state-title">套餐加载中</view>
-    <view class="plan-page__state-desc">正在获取可购买套餐</view>
+    <view class="plan-page__state-title">积分包加载中</view>
+    <view class="plan-page__state-desc">正在获取可购买积分包</view>
   </view>
 
   <view wx:elif="{{list.length}}" class="plan-page__list">
     <view
       wx:for="{{list}}"
       wx:key="id"
-      class="plan-page__card {{index === 1 ? 'plan-page__card--featured' : ''}}"
+      class="plan-page__card {{index === 1 ? 'plan-page__card--featured' : ''}} {{item.hasDiscount ? 'plan-page__card--discounted' : ''}}"
     >
       <view class="plan-page__card-head">
         <view class="plan-page__card-copy">
@@ -31,8 +53,13 @@
           <view wx:if="{{item.summary}}" class="plan-page__card-desc">{{item.summary}}</view>
         </view>
         <view class="plan-page__price-wrap">
+          <view wx:if="{{item.hasDiscount}}" class="plan-page__discount">{{item.discountText}}</view>
           <view class="plan-page__price">{{item.priceText}}</view>
-          <view class="plan-page__price-note">一次购买</view>
+          <view wx:if="{{item.originalPriceText}}" class="plan-page__original-price">
+            <text>原价</text>
+            <text>{{item.originalPriceText}}</text>
+          </view>
+          <view wx:else class="plan-page__price-note">购买积分</view>
         </view>
       </view>
 
@@ -55,14 +82,14 @@
         data-index="{{index}}"
         bind:tap="purchasePlan"
       >
-        {{item.isPurchasing ? '购买中' : '立即购买'}}
+        {{item.isPurchasing ? '支付中' : '立即购买'}}
       </t-button>
     </view>
   </view>
 
   <view wx:else class="plan-page__state">
     <t-icon name="info-circle" size="64rpx" color="#8da1a4" />
-    <view class="plan-page__state-title">{{errorText || '暂无可购买套餐'}}</view>
+    <view class="plan-page__state-title">{{errorText || '暂无可购买积分包'}}</view>
     <view class="plan-page__state-desc">下拉页面可重新刷新</view>
     <t-button theme="primary" size="medium" bind:tap="loadPlans">重试</t-button>
   </view>

@@ -1,0 +1,61 @@
+@import '../common.less';
+
+.order-detail {
+  padding-bottom: 80rpx;
+}
+
+.billing-detail-product {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 0;
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 68rpx;
+    height: 68rpx;
+    border-radius: 12rpx;
+    background: @brand7-light;
+    flex: 0 0 auto;
+  }
+
+  &__body {
+    min-width: 0;
+    flex: 1;
+  }
+
+  &__name {
+    color: @gy1;
+    font-size: 28rpx;
+    font-weight: 700;
+    line-height: 40rpx;
+  }
+
+  &__points {
+    margin-top: 3rpx;
+    color: @brand7-active;
+    font-size: 22rpx;
+    line-height: 32rpx;
+  }
+
+  &__price {
+    flex: 0 0 auto;
+    text-align: right;
+  }
+
+  &__price view:first-child {
+    color: @danger-color;
+    font-size: 30rpx;
+    font-weight: 800;
+    line-height: 40rpx;
+  }
+
+  &__price view:last-child:not(:first-child) {
+    color: @gy3;
+    font-size: 20rpx;
+    line-height: 28rpx;
+    text-decoration: line-through;
+  }
+}

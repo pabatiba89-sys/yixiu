@@ -33,11 +33,21 @@
     <view class="video-detail__body">
       <view class="video-detail__head">
         <view class="video-detail__title">{{detailItem.title}}</view>
-        <view class="video-detail__record-ai-badge">AI生成</view>
+        <view class="video-detail__record-ai-badge">{{detailItem.typeName}}</view>
         <t-tag size="small" theme="{{detailItem.statusTheme}}" variant="light">{{detailItem.statusText}}</t-tag>
       </view>
 
       <view class="video-detail__actions">
+        <t-button
+          wx:if="{{detailItem.canSmartPackage}}"
+          disabled="{{isSavingVideo || isPublishingVideo || isAssigningTeam}}"
+          icon="magic"
+          size="medium"
+          theme="primary"
+          bind:tap="openSmartPackaging"
+        >
+          智能包装
+        </t-button>
         <t-button
           disabled="{{!detailItem.videoUrl || isSavingVideo}}"
           loading="{{isSavingVideo}}"

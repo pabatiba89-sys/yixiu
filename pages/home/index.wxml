@@ -46,28 +46,53 @@
     </view>
   </view>
 
+  <view wx:if="{{noticeCarousel.length}}" class="home__notice" bind:tap="openNoticeCenter">
+    <view class="home__notice-icon">
+      <t-icon name="notification" size="32rpx" color="#00a884" />
+    </view>
+    <swiper
+      class="home__notice-swiper"
+      autoplay="{{true}}"
+      circular="{{true}}"
+      vertical="{{true}}"
+      interval="3600"
+      duration="420"
+    >
+      <swiper-item wx:for="{{noticeCarousel}}" wx:key="id">
+        <view class="home__notice-item" catchtap="openNoticeDetail" data-id="{{item.id}}">
+          <view class="home__notice-tag">{{item.categoryLabel}}</view>
+          <view class="home__notice-title">{{item.title}}</view>
+        </view>
+      </swiper-item>
+    </swiper>
+    <t-icon name="chevron-right" size="28rpx" color="#8da1a4" />
+  </view>
+
   <button
     class="home__section home__trial home__trial-button"
     hover-class="home__trial--hover"
-    open-type="{{trialContactOpenType}}"
-    session-from="{{trialContactSession}}"
-    show-message-card="{{true}}"
-    send-message-title="{{trialContactTitle}}"
-    send-message-path="{{trialContactPath}}"
-    send-message-img="{{trialContactImage}}"
     bindtap="handleTrialApplyTap"
-    bindgetphonenumber="onTrialGetPhoneNumber"
-    bindcontact="onTrialContact"
   >
+    <view class="home__trial-glow" />
     <view class="home__trial-head">
-      <view>
-        <view class="home__trial-title">免费领取 体验权益</view>
+      <view class="home__trial-kicker">
+        <view class="home__trial-kicker-dot" />
+        <text>新用户专享</text>
       </view>
       <view class="home__trial-action">
         <text>{{trialPrimaryText}}</text>
-        <t-icon name="chevron-right" size="28rpx" color="#ffffff" />
+        <t-icon name="chevron-right" size="28rpx" color="#053e34" />
       </view>
     </view>
+    <view class="home__trial-hero">
+      <view class="home__trial-title">登录即送</view>
+      <view class="home__trial-points">
+        <text class="home__trial-points-number">100</text>
+        <text class="home__trial-points-unit">积分</text>
+      </view>
+    </view>
+    <view class="home__trial-subtitle">一份积分，完成第一套 AI 创作资产</view>
+    <view class="home__trial-benefit-label">100 积分大约可制作</view>
     <view class="home__trial-benefits">
       <view wx:for="{{trialBenefits}}" wx:key="title" class="home__trial-benefit">
         <view class="home__trial-image-wrap">
@@ -75,10 +100,29 @@
         </view>
         <view class="home__trial-copy">
           <view class="home__trial-name">{{item.title}}</view>
+          <view class="home__trial-desc">{{item.desc}}</view>
         </view>
       </view>
     </view>
+    <view class="home__trial-footnote">
+      <t-icon name="check-circle" size="24rpx" color="#88e5cf" />
+      <text>新用户登录成功后自动到账</text>
+    </view>
   </button>
+
+  <view
+    class="home__seedance-notice"
+    hover-class="home__seedance-notice--hover"
+    data-url="/pages/aiVideo/index"
+    bind:tap="navigateByDataset"
+  >
+    <view class="home__seedance-badge">NEW</view>
+    <view class="home__seedance-title">Seedance 2.5 已登陆亿秀(喀理)系统</view>
+    <view class="home__seedance-action">
+      <text>立即制作</text>
+      <t-icon name="chevron-right" size="28rpx" color="#ffffff" />
+    </view>
+  </view>
 
   <view class="home__section home__assets">
     <view class="home__section-head">
@@ -148,6 +192,23 @@
           <view class="home__step-title">{{item.title}}</view>
           <view class="home__step-desc">{{item.desc}}</view>
         </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showNoticePopup && noticePopup}}" class="home__notice-mask" catchtouchmove="noop">
+    <view class="home__notice-popup">
+      <view class="home__notice-popup-top">
+        <view class="home__notice-popup-icon" style="--notice-color: {{noticePopup.color}}">
+          <t-icon name="{{noticePopup.icon}}" size="42rpx" color="{{noticePopup.color}}" />
+        </view>
+        <view class="home__notice-popup-tag">{{noticePopup.categoryLabel}}</view>
+      </view>
+      <view class="home__notice-popup-title">{{noticePopup.title}}</view>
+      <view class="home__notice-popup-summary">{{noticePopup.summary}}</view>
+      <view class="home__notice-popup-actions">
+        <view class="home__notice-popup-secondary" bind:tap="closeNoticePopup">稍后再看</view>
+        <view class="home__notice-popup-primary" bind:tap="openNoticeDetail" data-id="{{noticePopup.id}}">查看详情</view>
       </view>
     </view>
   </view>

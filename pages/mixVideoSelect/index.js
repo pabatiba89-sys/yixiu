@@ -8,10 +8,14 @@ const COMMON_HUMAN_LIST_URL = '/api/aihuman/common-list';
 const VOICE_LIST_URL = '/api/ai-voice/list';
 const COMMON_VOICE_LIST_URL = '/api/ai-voice/common-list';
 const VIDEO_TEMPLATE_URL = '/api/shanjian/video-templates';
+const REALMAN_VIDEO_TEMPLATE_URL = '/api/shanjian/realman-video-templates';
 const COVER_TEMPLATE_URL = '/api/shanjian/cover-templates';
 const MATERIAL_LIST_URL = '/api/material/list';
+const AI_VIDEO_LIST_URL = '/api/ai-video/videos';
+const AI_IMAGE_LIST_URL = '/api/image-generation/images';
 const MUSIC_LIST_URL = '/api/music/generated';
 const SELECT_RESULT_KEY = 'mix_video_selected_option';
+const AI_VIDEO_REFERENCE_AUDIO_RESULT_KEY = 'ai_video_selected_reference_audio';
 const MATERIAL_SELECTION_DRAFT_KEY = 'mix_video_material_selection_draft';
 const PAGE_SIZE = 50;
 const DEFAULT_VIDEO_TEMPLATE_SCENE = 'oralMixCutting';
@@ -22,7 +26,30 @@ const RESOURCE_SOURCE_LABELS = {
   [RESOURCE_SOURCE_COMMON]: '公共资源',
 };
 const MAX_VIDEO_DURATION = 60;
+const MAX_TOTAL_MATERIAL_DURATION = 5 * 60;
 const IMAGE_MATERIAL_DURATION = 2;
+const MATERIAL_SOURCE_LIBRARY = 'library';
+const MATERIAL_SOURCE_AI_VIDEO = 'aiVideo';
+const MATERIAL_SOURCE_AI_IMAGE = 'aiImage';
+const MATERIAL_SOURCES = [
+  { value: MATERIAL_SOURCE_LIBRARY, label: '素材库' },
+  { value: MATERIAL_SOURCE_AI_VIDEO, label: 'AI 视频工坊' },
+  { value: MATERIAL_SOURCE_AI_IMAGE, label: 'AI 图片' },
+];
+const MATERIAL_SOURCE_CONFIG = {
+  [MATERIAL_SOURCE_LIBRARY]: {
+    endpoint: MATERIAL_LIST_URL,
+    emptyText: '暂无素材',
+  },
+  [MATERIAL_SOURCE_AI_VIDEO]: {
+    endpoint: AI_VIDEO_LIST_URL,
+    emptyText: '暂无 AI 视频成品',
+  },
+  [MATERIAL_SOURCE_AI_IMAGE]: {
+    endpoint: AI_IMAGE_LIST_URL,
+    emptyText: '暂无 AI 图片',
+  },
+};
 const DURATION_SECOND_KEYS = [
   'duration',
   'durationText',
@@ -130,11 +157,19 @@ const PAGE_CONFIG = {
   },
   material: {
     title: '选择素材',
-    desc: '选择已上传的图片或视频素材，可多选',
+    desc: '可从素材库、AI 视频和 AI 图片中多选，累计最多 5 分钟',
     emptyText: '暂无素材',
     endpoint: MATERIAL_LIST_URL,
     icon: 'image',
     viewType: 'material',
+  },
+  referenceAudio: {
+    title: '选择参考音频',
+    desc: '仅展示声音克隆中已完成且有音频的声音',
+    emptyText: '暂无可用的声音克隆',
+    endpoint: VOICE_LIST_URL,
+    icon: 'sound',
+    viewType: 'voice',
   },
   music: {
     title: '选择背景音乐',
@@ -515,7 +550,15 @@ const getTemplatePreviewUrl = (item = {}) => {
 
 const getMaterialUrl = (item = {}) =>
   formatApiUrl(
-    item.url || item.fileUrl || item.file_url || item.filepath || item.path || item.videoUrl || item.imageUrl,
+    item.url ||
+      item.fileUrl ||
+      item.file_url ||
+      item.filepath ||
+      item.path ||
+      item.videoUrl ||
+      item.video_url ||
+      item.imageUrl ||
+      item.image_url,
   );
 
 const getMaterialType = (item = {}) => {
@@ -546,7 +589,9 @@ const getMaterialCoverUrl = (item = {}, materialType = '') => {
       item.thumbnailUrl ||
       item.thumbnail_url ||
       item.imageUrl ||
-      item.image_url,
+      item.image_url ||
+      item.lastFrameUrl ||
+      item.last_frame_url,
   );
   const previewUrl = formatApiUrl(item.previewUrl || item.preview_url);
 
@@ -601,6 +646,43 @@ const getMusicCoverUrl = (item = {}) => {
   const related = item.related || {};
 
   return formatApiUrl(item.image_url || item.imageUrl || item.cover_url || item.coverUrl || related.image_url || related.imageUrl);
+};
+
+const getVoiceAudioUrl = (item = {}, depth = 0) => {
+  if (typeof item === 'string') return formatApiUrl(item);
+  if (!item || typeof item !== 'object' || depth > 4) return '';
+
+  const directUrl =
+    item.audio_url ||
+    item.audioUrl ||
+    item.voice_url ||
+    item.voiceUrl ||
+    item.source_voice_url ||
+    item.sourceVoiceUrl ||
+    item.audio_path ||
+    item.audioPath ||
+    item.audio_file_url ||
+    item.audioFileUrl ||
+    item.file_url ||
+    item.fileUrl ||
+    item.full_path ||
+    item.fullPath ||
+    item.oss_url ||
+    item.ossUrl ||
+    item.download_url ||
+    item.downloadUrl ||
+    item.url;
+
+  if (directUrl) return formatApiUrl(directUrl);
+
+  return (
+    getVoiceAudioUrl(item.related, depth + 1) ||
+    getVoiceAudioUrl(item.result, depth + 1) ||
+    getVoiceAudioUrl(item.file, depth + 1) ||
+    getVoiceAudioUrl(item.audio, depth + 1) ||
+    getVoiceAudioUrl(item.voice, depth + 1) ||
+    getVoiceAudioUrl(item.data, depth + 1)
+  );
 };
 
 const formatMusicDuration = (value) => formatDuration(Number(value) || 0);
@@ -722,6 +804,51 @@ const mapMaterialOption = (item, index) => {
   };
 };
 
+const mapGeneratedMaterialOption = (item, index, source) => {
+  const isVideo = source === MATERIAL_SOURCE_AI_VIDEO;
+  const materialType = isVideo ? 'video' : 'image';
+  const url = getMaterialUrl(item);
+  const duration = isVideo ? getMaterialDuration(item, materialType) : IMAGE_MATERIAL_DURATION;
+  const previewMeta = getMaterialPreviewMeta({
+    ...item,
+    type: materialType,
+    url,
+  });
+  const rawId = getOptionId(item) || url || `${materialType}-${index}`;
+  const model = getText(item.model || item.model_key || item.modelKey || item.provider_model || item.providerModel);
+  const createdAt = getText(item.created_at || item.createdAt);
+  const title = getText(item.title || item.name || item.prompt) || `${isVideo ? 'AI 视频' : 'AI 图片'} ${index + 1}`;
+  const desc = [model, isVideo ? formatDuration(duration) : '', createdAt].filter(Boolean).join(' · ');
+
+  return {
+    id: `${source}:${rawId}`,
+    originalId: rawId,
+    title,
+    desc,
+    previewUrl: previewMeta.previewUrl,
+    previewType: previewMeta.previewType,
+    url,
+    materialType,
+    duration,
+    durationText: formatDuration(duration),
+    source,
+  };
+};
+
+const mapReferenceAudioOption = (item, index) => {
+  const audioUrl = getVoiceAudioUrl(item);
+
+  return {
+    id: getOptionId(item) || audioUrl || `reference-audio-${index}`,
+    title: getOptionTitle(item, `克隆声音 ${index + 1}`),
+    desc: getStatusDesc(item, '声音克隆'),
+    previewUrl: '',
+    url: audioUrl,
+    audioUrl,
+    duration: getMaterialDurationValue(item),
+  };
+};
+
 const mapMusicOption = (item, index) => {
   const music = item || {};
   const related = music.related || {};
@@ -771,6 +898,10 @@ Page({
     scene: DEFAULT_VIDEO_TEMPLATE_SCENE,
     selectedIds: [],
     selectedMaterials: [],
+    materialSources: MATERIAL_SOURCES,
+    activeMaterialSource: MATERIAL_SOURCE_LIBRARY,
+    selectedDurationText: '0:00',
+    maxMaterialDurationText: formatDuration(MAX_TOTAL_MATERIAL_DURATION),
   },
 
   onLoad(options = {}) {
@@ -778,26 +909,32 @@ Page({
 
     const type = PAGE_CONFIG[options.type] ? options.type : 'voice';
     const config = PAGE_CONFIG[type];
+    const scene = getText(decodeOption(options.scene || '')) || DEFAULT_VIDEO_TEMPLATE_SCENE;
+    const isRealmanVideoTemplate = type === 'videoTemplate' && scene === 'realMan';
 
     const selectedIds = getText(decodeOption(options.selectedId || ''))
       .split(',')
       .map((id) => getText(id))
       .filter(Boolean);
-    const selectedMaterials = type === 'material' ? wx.getStorageSync(MATERIAL_SELECTION_DRAFT_KEY) || [] : [];
+    const storedMaterials = type === 'material' ? wx.getStorageSync(MATERIAL_SELECTION_DRAFT_KEY) : [];
+    const selectedMaterials = Array.isArray(storedMaterials) ? storedMaterials : [];
     const draftSelectedIds = selectedMaterials.map((item) => getText(item.id)).filter(Boolean);
     const currentSelectedIds = type === 'material' && draftSelectedIds.length ? draftSelectedIds : selectedIds;
 
     this.setData({
       type,
-      title: config.title,
-      desc: config.desc,
-      emptyText: config.emptyText,
+      title: isRealmanVideoTemplate ? '选择真人口播模板' : config.title,
+      desc: isRealmanVideoTemplate ? '仅展示适用于真人口播视频的包装模板' : config.desc,
+      emptyText: isRealmanVideoTemplate ? '暂无真人口播模板' : config.emptyText,
       icon: config.icon,
       viewType: config.viewType,
       selectedId: currentSelectedIds[0] || '',
       selectedIds: currentSelectedIds,
       selectedMaterials,
-      scene: getText(decodeOption(options.scene || '')) || DEFAULT_VIDEO_TEMPLATE_SCENE,
+      selectedDurationText: formatDuration(
+        selectedMaterials.reduce((total, item) => total + getMaterialDuration(item), 0),
+      ),
+      scene,
     });
     this.loadList({
       reset: true,
@@ -827,8 +964,41 @@ Page({
     });
   },
 
+  switchMaterialSource(e) {
+    const source = getText(e.currentTarget.dataset.source);
+
+    if (!MATERIAL_SOURCE_CONFIG[source] || source === this.data.activeMaterialSource) return;
+
+    this.setData({
+      activeMaterialSource: source,
+      emptyText: MATERIAL_SOURCE_CONFIG[source].emptyText,
+      list: [],
+      page: 1,
+      nextSid: '',
+      hasMore: true,
+      errorText: '',
+    });
+    this.loadList({ reset: true });
+  },
+
+  getListConfig(type) {
+    if (type === 'material') {
+      return MATERIAL_SOURCE_CONFIG[this.data.activeMaterialSource] || MATERIAL_SOURCE_CONFIG[MATERIAL_SOURCE_LIBRARY];
+    }
+
+    if (type === 'videoTemplate' && this.data.scene === 'realMan') {
+      return {
+        ...PAGE_CONFIG.videoTemplate,
+        endpoint: REALMAN_VIDEO_TEMPLATE_URL,
+      };
+    }
+
+    return PAGE_CONFIG[type];
+  },
+
   async loadList({ reset = true, sid = '' } = {}) {
     const { type } = this.data;
+    const materialSource = type === 'material' ? this.data.activeMaterialSource : '';
 
     if (type === 'human' || type === 'voice') {
       return this.loadAssetList({
@@ -836,7 +1006,7 @@ Page({
       });
     }
 
-    const config = PAGE_CONFIG[type];
+    const config = this.getListConfig(type);
     const loadingKey = reset ? 'isLoading' : 'isLoadingMore';
     const page = reset ? 1 : this.data.page + 1;
 
@@ -848,6 +1018,9 @@ Page({
     try {
       const params = this.buildParams(type, sid, page);
       const response = await request(config.endpoint, 'GET', params);
+
+      if (type === 'material' && materialSource !== this.data.activeMaterialSource) return;
+
       const currentList = reset ? [] : this.data.list;
       const apiList = getApiList(response);
       const rawList = apiList.filter((item) => this.shouldShowItem(type, item));
@@ -867,6 +1040,8 @@ Page({
         [loadingKey]: false,
       });
     } catch (err) {
+      if (type === 'material' && materialSource !== this.data.activeMaterialSource) return;
+
       const list = reset ? [] : this.data.list;
 
       this.setData({
@@ -1094,7 +1269,11 @@ Page({
         page_size: PAGE_SIZE,
       };
 
-      if (sid) params.start_cursor = sid;
+      if (this.data.activeMaterialSource === MATERIAL_SOURCE_LIBRARY) {
+        if (sid) params.start_cursor = sid;
+      } else {
+        params.status = 'succeeded';
+      }
 
       return params;
     }
@@ -1114,8 +1293,13 @@ Page({
   mapOption(type, item, index, source = RESOURCE_SOURCE_OWN) {
     if (type === 'human') return mapHumanOption(item, index, source);
     if (type === 'voice') return mapVoiceOption(item, index, source);
+    if (type === 'referenceAudio') return mapReferenceAudioOption(item, index);
     if (type === 'videoTemplate') return mapTemplateOption(item, index, '视频包装模板');
-    if (type === 'material') return mapMaterialOption(item, index);
+    if (type === 'material') {
+      return this.data.activeMaterialSource === MATERIAL_SOURCE_LIBRARY
+        ? mapMaterialOption(item, index)
+        : mapGeneratedMaterialOption(item, index, this.data.activeMaterialSource);
+    }
     if (type === 'music') return mapMusicOption(item, index);
 
     return mapTemplateOption(item, index, '视频封面模板');
@@ -1145,6 +1329,16 @@ Page({
 
       return source === RESOURCE_SOURCE_COMMON ? Boolean(getOptionId(item)) : false;
     }
+    if (type === 'referenceAudio') {
+      const status = getItemStatus(item);
+
+      return Boolean(getVoiceAudioUrl(item)) && (!status || isCompletedItem(item));
+    }
+    if (type === 'material' && this.data.activeMaterialSource !== MATERIAL_SOURCE_LIBRARY) {
+      const status = getItemStatus(item);
+
+      return Boolean(getMaterialUrl(item)) && (!status || isCompletedItem(item));
+    }
     if (type === 'music') {
       const status = getItemStatus(item);
 
@@ -1164,7 +1358,10 @@ Page({
       return;
     }
 
-    wx.setStorageSync(SELECT_RESULT_KEY, {
+    const resultKey =
+      this.data.type === 'referenceAudio' ? AI_VIDEO_REFERENCE_AUDIO_RESULT_KEY : SELECT_RESULT_KEY;
+
+    wx.setStorageSync(resultKey, {
       type: this.data.type,
       id: option.id,
       title: option.title,
@@ -1173,6 +1370,7 @@ Page({
       speedRatio: option.speedRatio || 1,
       url: option.url || option.audioUrl || '',
       audioUrl: option.audioUrl || option.url || '',
+      duration: option.duration || 0,
       desc: option.desc || '',
     });
     wx.navigateBack();
@@ -1189,6 +1387,21 @@ Page({
 
       if (materialIndex > -1) selectedMaterials.splice(materialIndex, 1);
     } else {
+      const selectedDuration = selectedMaterials.reduce(
+        (total, item) => total + getMaterialDuration(item),
+        0,
+      );
+      const nextDuration = selectedDuration + getMaterialDuration(option);
+
+      if (nextDuration > MAX_TOTAL_MATERIAL_DURATION) {
+        wx.showToast({
+          title: `素材累计不能超过 5 分钟，已选 ${formatDuration(selectedDuration)}`,
+          icon: 'none',
+          duration: 2600,
+        });
+        return;
+      }
+
       selectedIds.push(option.id);
       selectedMaterials.push({
         id: option.id,
@@ -1201,12 +1414,17 @@ Page({
         materialType: option.materialType,
         duration: option.duration,
         durationText: option.durationText,
+        source: option.source || MATERIAL_SOURCE_LIBRARY,
+        originalId: option.originalId || option.id,
       });
     }
 
     this.setData({
       selectedIds,
       selectedMaterials,
+      selectedDurationText: formatDuration(
+        selectedMaterials.reduce((total, item) => total + getMaterialDuration(item), 0),
+      ),
       list: this.data.list.map((item) => ({
         ...item,
         selected: selectedIds.indexOf(item.id) > -1,

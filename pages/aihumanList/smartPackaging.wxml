@@ -1,0 +1,183 @@
+<t-navbar title="智能包装" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="smart-package">
+  <view class="smart-package__hero">
+    <view class="smart-package__eyebrow">SMART VIDEO PACKAGING</view>
+    <view class="smart-package__hero-title">智能包装成片</view>
+    <view class="smart-package__hero-desc">以当前成片为口播源，重新组合标题、话题、封面、模板和混剪素材</view>
+  </view>
+
+  <view wx:if="{{sourceInvalid}}" class="smart-package__state">
+    <t-icon name="error-circle" size="64rpx" color="#7c8d92" />
+    <view class="smart-package__state-title">源视频信息已失效</view>
+    <view class="smart-package__state-desc">请返回视频详情页重新进入智能包装</view>
+    <t-button theme="primary" size="medium" bind:tap="handleNavbarBack">返回视频详情</t-button>
+  </view>
+
+  <block wx:else>
+    <view class="smart-package__panel smart-package__source">
+      <view class="smart-package__panel-head">
+        <view>
+          <view class="smart-package__panel-title">源视频</view>
+          <view class="smart-package__panel-desc">智能包装不会修改原视频，将创建一条新任务</view>
+        </view>
+        <view class="smart-package__required">已完成</view>
+      </view>
+      <video
+        class="smart-package__video"
+        src="{{sourceVideoUrl}}"
+        poster="{{originalCoverUrl}}"
+        controls="{{true}}"
+        object-fit="contain"
+      />
+      <view class="smart-package__tip">
+        <t-icon name="info-circle" size="28rpx" color="#00a884" />
+        <text>源视频需要包含清晰、可识别的人声，系统会据此完成字幕和素材匹配。</text>
+      </view>
+    </view>
+
+    <view class="smart-package__panel">
+      <view class="smart-package__panel-title">内容信息</view>
+      <view class="smart-package__field">
+        <view class="smart-package__label">标题 <text>*</text></view>
+        <input
+          class="smart-package__input"
+          maxlength="80"
+          placeholder="填写新视频标题"
+          value="{{formTitle}}"
+          bindinput="onTitleInput"
+        />
+        <view class="smart-package__field-hint">默认取对白的第一句话，可继续修改</view>
+      </view>
+      <view class="smart-package__field">
+        <view class="smart-package__label">话题</view>
+        <input
+          class="smart-package__input"
+          maxlength="200"
+          placeholder="例如：#AI视频 #职场分享"
+          value="{{formTopic}}"
+          bindinput="onTopicInput"
+        />
+        <view class="smart-package__field-hint">选填，支持多个话题及空格</view>
+      </view>
+    </view>
+
+    <view class="smart-package__panel">
+      <view class="smart-package__panel-title">包装设置</view>
+      <view
+        class="smart-package__select {{selectedVideoTemplateId ? 'is-selected' : ''}}"
+        data-type="videoTemplate"
+        bind:tap="openSelect"
+      >
+        <image
+          wx:if="{{selectedVideoTemplatePreviewUrl}}"
+          class="smart-package__select-preview"
+          src="{{selectedVideoTemplatePreviewUrl}}"
+          mode="aspectFill"
+        />
+        <view wx:else class="smart-package__select-icon">
+          <t-icon name="video" size="38rpx" color="#00a884" />
+        </view>
+        <view class="smart-package__select-body">
+          <view class="smart-package__select-label">真人口播模板 <text>*</text></view>
+          <view class="smart-package__select-value">
+            {{selectedVideoTemplateName || '选择适用于真人口播的包装模板'}}
+          </view>
+        </view>
+        <t-icon name="chevron-right" size="34rpx" color="#7c8d92" />
+      </view>
+
+      <view
+        class="smart-package__select {{selectedCoverTemplateId ? 'is-selected' : ''}}"
+        data-type="coverTemplate"
+        bind:tap="openSelect"
+      >
+        <image
+          wx:if="{{selectedCoverTemplatePreviewUrl}}"
+          class="smart-package__select-preview"
+          src="{{selectedCoverTemplatePreviewUrl}}"
+          mode="aspectFill"
+        />
+        <view wx:else class="smart-package__select-icon">
+          <t-icon name="image" size="38rpx" color="#00a884" />
+        </view>
+        <view class="smart-package__select-body">
+          <view class="smart-package__select-label">封面模板</view>
+          <view class="smart-package__select-value">{{selectedCoverTemplateName || '可选，用于生成首帧封面'}}</view>
+        </view>
+        <t-icon name="chevron-right" size="34rpx" color="#7c8d92" />
+      </view>
+
+      <view class="smart-package__cover-block">
+        <view class="smart-package__cover-head">
+          <view>
+            <view class="smart-package__select-label">封面图片</view>
+            <view class="smart-package__select-value">默认使用原视频封面，也可以重新上传</view>
+          </view>
+          <view class="smart-package__cover-actions">
+            <view wx:if="{{originalCoverUrl && coverUrl !== originalCoverUrl}}" bind:tap="useOriginalCover">恢复原图</view>
+            <view class="is-primary" bind:tap="chooseCover">{{isUploadingCover ? '上传中' : '选择封面'}}</view>
+          </view>
+        </view>
+        <image wx:if="{{coverUrl}}" class="smart-package__cover" src="{{coverUrl}}" mode="aspectFill" />
+        <view wx:else class="smart-package__cover-empty" bind:tap="chooseCover">
+          <t-icon name="image-add" size="52rpx" color="#00a884" />
+          <text>选择封面图片</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="smart-package__panel">
+      <view class="smart-package__panel-head">
+        <view>
+          <view class="smart-package__panel-title">混剪素材</view>
+          <view class="smart-package__panel-desc">支持素材库、AI 视频和 AI 图片，可多选</view>
+        </view>
+        <view class="smart-package__add" data-type="material" bind:tap="openSelect">
+          {{selectedMaterials.length ? '重新选择' : '+ 选择素材'}}
+        </view>
+      </view>
+
+      <view wx:if="{{selectedMaterials.length}}" class="smart-package__materials">
+        <view wx:for="{{selectedMaterials}}" wx:key="id" class="smart-package__material">
+          <image
+            wx:if="{{item.type === 'image' || item.previewType !== 'video'}}"
+            src="{{item.previewUrl}}"
+            mode="aspectFill"
+          />
+          <video
+            wx:else
+            src="{{item.url}}"
+            controls="{{false}}"
+            show-center-play-btn="{{false}}"
+            object-fit="cover"
+          />
+          <view class="smart-package__material-type">{{item.type === 'image' ? '图片' : '视频'}}</view>
+          <view class="smart-package__material-remove" data-id="{{item.id}}" catchtap="removeMaterial">×</view>
+          <view class="smart-package__material-title">{{item.title}}</view>
+        </view>
+      </view>
+      <view wx:else class="smart-package__material-empty" data-type="material" bind:tap="openSelect">
+        <t-icon name="image-add" size="50rpx" color="#00a884" />
+        <view>添加辅助画面的图片或视频素材</view>
+      </view>
+    </view>
+  </block>
+</view>
+
+<view wx:if="{{!sourceInvalid}}" class="smart-package__footer">
+  <view class="smart-package__footer-meta">
+    <text>{{selectedVideoTemplateName || '尚未选择真人口播模板'}}</text>
+    <text>{{selectedMaterials.length}} 个素材</text>
+  </view>
+  <t-button
+    block
+    theme="primary"
+    size="large"
+    loading="{{isSubmitting}}"
+    disabled="{{isSubmitting || isUploadingCover || !selectedVideoTemplateId || !formTitle}}"
+    bind:tap="submitSmartPackaging"
+  >
+    开始智能包装
+  </t-button>
+</view>

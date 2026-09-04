@@ -4,8 +4,9 @@
   <view class="video-chat__header">
     <view class="video-chat__title">{{title}}</view>
     <view wx:if="{{instructionSetTypeLabel}}" class="video-chat__type">{{instructionSetTypeLabel}}</view>
+    <view wx:if="{{isRestoredConversation}}" class="video-chat__history-badge">已恢复生成记录，可继续创作</view>
     <view wx:if="{{flowTopic}}" class="video-chat__flow-topic">热点：{{flowTopic}}</view>
-    <view wx:if="{{!instructionSetId && !instructionSetTitle}}" class="video-chat__desc">
+    <view wx:if="{{isAiVideoPromptFlow || (!instructionSetId && !instructionSetTitle)}}" class="video-chat__desc">
       {{pageDesc}}
     </view>
     <view class="video-chat__ai-notice">
@@ -36,6 +37,10 @@
       scroll-into-view="{{scrollIntoView}}"
     >
       <view id="chat-content" class="video-chat__chat-content">
+        <view wx:if="{{isRestoringConversation}}" class="video-chat__history-loading">
+          <t-icon name="loading" size="36rpx" color="#00a884" />
+          <text>正在恢复生成记录</text>
+        </view>
         <view
           wx:for="{{chatMessages}}"
           wx:key="index"
@@ -78,31 +83,48 @@
             </view>
             <view wx:if="{{item.role === 'assistant' && item.canMake}}" class="video-chat__make-actions">
               <view
-                wx:if="{{isMusicInstructionSet}}"
+                wx:if="{{isAiVideoPromptFlow}}"
                 data-index="{{index}}"
-                class="video-chat__make-action video-chat__make-action--music"
-                bind:tap="goMakeMusic"
+                class="video-chat__make-action video-chat__make-action--ai-video"
+                bind:tap="fillAiVideoPrompt"
               >
-                去歌曲制作
+                填入 AI 视频
               </view>
-              <view
-                wx:else
-                data-index="{{index}}"
-                data-production-type="mix"
-                class="video-chat__make-action"
-                bind:tap="goMakeVideo"
-              >
-                混剪制作
-              </view>
-              <view
-                wx:if="{{!isMusicInstructionSet}}"
-                data-index="{{index}}"
-                data-production-type="oral"
-                class="video-chat__make-action video-chat__make-action--oral"
-                bind:tap="goMakeVideo"
-              >
-                数字人口播
-              </view>
+              <block wx:elif="{{isMusicInstructionSet}}">
+                <view
+                  data-index="{{index}}"
+                  class="video-chat__make-action video-chat__make-action--music"
+                  bind:tap="goMakeMusic"
+                >
+                  去歌曲制作
+                </view>
+              </block>
+              <block wx:else>
+                <view
+                  data-index="{{index}}"
+                  data-production-type="professional"
+                  class="video-chat__make-action video-chat__make-action--pro"
+                  bind:tap="goMakeVideo"
+                >
+                  形象播报 Pro
+                </view>
+                <view
+                  data-index="{{index}}"
+                  data-production-type="materialPackage"
+                  class="video-chat__make-action video-chat__make-action--material-pro"
+                  bind:tap="goMakeVideo"
+                >
+                  素材成片 Pro
+                </view>
+                <view
+                  data-index="{{index}}"
+                  data-production-type="oral"
+                  class="video-chat__make-action video-chat__make-action--oral"
+                  bind:tap="goMakeVideo"
+                >
+                  数字人口播
+                </view>
+              </block>
             </view>
             <view wx:if="{{item.role === 'user'}}" class="video-chat__user-actions">
               <view data-index="{{index}}" class="video-chat__user-action" catchtap="editUserMessage"> 编辑重发 </view>
@@ -138,7 +160,7 @@
         </view>
         <view class="video-chat-submit__voice-subtitle">
           {{isGeneratingScript ? '稍等片刻' : (isPromptRecording ? (recognizedPromptText || '正在听你说') :
-          (isPromptStarting ? '麦克风启动中' : '说出文案需求'))}}
+          (isPromptStarting ? '麦克风启动中' : voiceIdleText))}}
         </view>
       </view>
       <view wx:if="{{isPromptRecording}}" class="video-chat-submit__voice-wave">
@@ -159,7 +181,7 @@
       show-confirm-bar="{{false}}"
       cursor-spacing="24"
       focus="{{textInputFocus}}"
-      placeholder="输入你想生成的文案需求"
+      placeholder="{{inputPlaceholder}}"
       value="{{textInput}}"
       bindinput="onTextInput"
     />

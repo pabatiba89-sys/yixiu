@@ -1,6 +1,7 @@
 import request, { redirectToLogin } from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
+import { isPointsInsufficientMessage } from '~/utils/points';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
 import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
@@ -8,7 +9,11 @@ const MIX_LIST_URL = '/api/video-mix/list';
 const MIX_DETAIL_URL = '/api/video-mix/detail';
 const MIX_CREATE_URL = '/api/video-mix/create';
 const ORAL_VIDEO_CREATE_URL = '/api/video/production/create';
+const PRO_BROADCAST_CREATE_URL = '/api/video/custom-virtualman-broadcast/create';
+const PRO_BROADCAST_FALLBACK_CREATE_URL = '/api/video/production/custom-virtualman-broadcast/create';
+const PRO_MATERIAL_CREATE_URL = '/api/video-mix/custom-broadcast-mixcut/create';
 const USER_INFO_URL = '/api/user/info';
+const PLAN_PURCHASE_PATH = '/pages/planPurchase/index';
 const HUMAN_LIST_URL = '/api/aihuman/list';
 const VOICE_LIST_URL = '/api/ai-voice/list';
 const VIDEO_AUTOPUBLISH_URL = '/api/team-notion/publish-video';
@@ -26,6 +31,10 @@ const RESOURCE_PAGE_SIZE = 50;
 const MIX_VIDEO_TEMPLATE_SCENE = 'oralMixCutting';
 const ORAL_VIDEO_TEMPLATE_SCENE = 'virtualman';
 const ORAL_VIDEO_PRODUCTION_SCENE = 'digital_human_video';
+const PRO_BROADCAST_PRODUCTION_SCENE = 'custom_virtualman_broadcast';
+const PRO_MATERIAL_PRODUCTION_SCENE = 'custom_broadcast_mixcut';
+const PRO_BROADCAST_OPENAPI_PATH = '/v1/clip/video/custom_virtualman_broadcast';
+const PRO_MATERIAL_OPENAPI_PATH = '/v1/clip/video/custom_broadcast_mixcut';
 const IMAGE_VIEW_MAX_SIDE = 1980;
 const MAX_MEDIA_SIDE = 2000;
 const MAX_VIDEO_DURATION = 60;
@@ -34,6 +43,7 @@ const MAX_TOTAL_MATERIAL_DURATION = 5 * 60;
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
 const MIN_VIDEO_FPS = 10;
 const MAX_VIDEO_FPS = 60;
+const CREATE_REQUEST_TIMEOUT = 180000;
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 const VIDEO_EXTENSIONS = ['mp4', 'mov', 'm4v', '3gp'];
 const VIDEO_CODECS = ['h264', 'h.264', 'avc', 'avc1', 'hevc', 'h265', 'h.265'];
@@ -135,6 +145,79 @@ const UNFINISHED_TASK_STATUSES = [
   '训练中',
 ];
 
+const PRODUCTION_TYPE_CONFIG = {
+  oral: {
+    key: 'oral',
+    title: '数字人口播',
+    pageTitle: '视频创建',
+    createTitle: '数字人视频',
+    desc: '填写内容并组合数字人、声音、包装和素材',
+    sectionHint: '数字人、声音与口播文案',
+    templateScene: ORAL_VIDEO_TEMPLATE_SCENE,
+    productionScene: ORAL_VIDEO_PRODUCTION_SCENE,
+    createPaths: [ORAL_VIDEO_CREATE_URL],
+    subscribeType: 'video',
+    subscribeTitle: '视频生成',
+    requireHuman: true,
+    customMixcut: false,
+  },
+  mix: {
+    key: 'mix',
+    title: '素材混剪',
+    pageTitle: '素材混剪',
+    createTitle: '素材混剪',
+    desc: '用声音、包装风格、封面和素材生成混剪视频',
+    sectionHint: '图片、视频与包装素材混剪',
+    templateScene: MIX_VIDEO_TEMPLATE_SCENE,
+    productionScene: MIX_VIDEO_TEMPLATE_SCENE,
+    createPaths: [MIX_CREATE_URL],
+    subscribeType: 'mixVideo',
+    subscribeTitle: '混剪生成',
+    requireHuman: false,
+    customMixcut: false,
+  },
+  professional: {
+    key: 'professional',
+    title: '形象播报 Pro',
+    pageTitle: '形象播报 Pro',
+    createTitle: '形象播报 Pro',
+    desc: '按分镜组合数字人、声音、包装模板和素材',
+    sectionHint: '数字人、声音、文案分镜与素材',
+    templateScene: ORAL_VIDEO_TEMPLATE_SCENE,
+    productionScene: PRO_BROADCAST_PRODUCTION_SCENE,
+    createPaths: [PRO_BROADCAST_CREATE_URL, PRO_BROADCAST_FALLBACK_CREATE_URL, ORAL_VIDEO_CREATE_URL],
+    endpoint: PRO_BROADCAST_PRODUCTION_SCENE,
+    openapiPath: PRO_BROADCAST_OPENAPI_PATH,
+    subscribeType: 'mixVideo',
+    subscribeTitle: '形象播报 Pro',
+    requireHuman: true,
+    customMixcut: true,
+  },
+  materialPackage: {
+    key: 'materialPackage',
+    title: '素材成片 Pro',
+    pageTitle: '素材成片 Pro',
+    createTitle: '素材成片 Pro',
+    desc: '按分镜组合声音、包装模板和素材生成成片',
+    sectionHint: '声音、文案分镜与素材',
+    templateScene: MIX_VIDEO_TEMPLATE_SCENE,
+    productionScene: PRO_MATERIAL_PRODUCTION_SCENE,
+    createPaths: [PRO_MATERIAL_CREATE_URL, MIX_CREATE_URL],
+    endpoint: PRO_MATERIAL_PRODUCTION_SCENE,
+    openapiPath: PRO_MATERIAL_OPENAPI_PATH,
+    subscribeType: 'mixVideo',
+    subscribeTitle: '素材成片 Pro',
+    requireHuman: false,
+    customMixcut: true,
+  },
+};
+
+const PRODUCTION_MODE_TABS = ['oral', 'mix', 'professional', 'materialPackage'].map((key) => ({
+  key,
+  title: PRODUCTION_TYPE_CONFIG[key].title,
+  hint: PRODUCTION_TYPE_CONFIG[key].sectionHint,
+}));
+
 const getText = (value) => {
   if (value === null || value === undefined) return '';
 
@@ -210,6 +293,28 @@ const isTruthyFlag = (value) => {
   if (value === true || value === 1) return true;
 
   return ['1', 'true', 'yes', 'y'].includes(getText(value).toLowerCase());
+};
+
+const getProductionConfig = (type = 'mix') => PRODUCTION_TYPE_CONFIG[type] || PRODUCTION_TYPE_CONFIG.mix;
+
+const isSupportedProductionType = (type = '') => Boolean(PRODUCTION_TYPE_CONFIG[type]);
+
+const normalizeProductionType = (type = '', fallback = 'mix') =>
+  isSupportedProductionType(type) ? type : getProductionConfig(fallback).key;
+
+const isCustomMixcutProduction = (type = '') => Boolean(getProductionConfig(type).customMixcut);
+
+const needsHumanForProduction = (type = '') => Boolean(getProductionConfig(type).requireHuman);
+
+const inferProductionTypeFromSceneData = ({
+  productionType = '',
+  fallback = 'mix',
+  scenes = [],
+  humanId = '',
+} = {}) => {
+  if ((scenes || []).length) return humanId ? 'professional' : 'materialPackage';
+
+  return normalizeProductionType(productionType, fallback);
 };
 
 const getUserData = (data = {}) => data.user || data.user_info || data.userInfo || data.profile || data;
@@ -809,6 +914,25 @@ const getTaskVideoUrl = (task = {}) =>
 const getUploadErrorMessage = (data = {}, fallback = '文件上传失败') =>
   getText(data.message || data.msg || data.error || data.detail || data.errMsg) || fallback;
 
+const getRequestErrorMessage = (error = {}, fallback = '请求失败') => {
+  const responseData = getObject(error.data);
+  const nestedData = getObject(responseData.data);
+
+  return (
+    getText(
+      error.message ||
+        error.msg ||
+        responseData.message ||
+        responseData.msg ||
+        responseData.error ||
+        nestedData.message ||
+        nestedData.msg ||
+        nestedData.error ||
+        error.errMsg,
+    ) || fallback
+  );
+};
+
 const getHumanName = (item = {}) =>
   getText(
     item.accountName ||
@@ -1184,12 +1308,23 @@ const getMediaTypeByPath = (filePath = '') => {
 };
 
 const getMaterialDurationType = (item = {}) => {
-  const type = getText(item.type || item.materialType || item.mediaType || item.media_type).toLowerCase();
+  const source = typeof item === 'string' ? { url: item } : getObject(item);
+  const type = getText(source.type || source.materialType || source.mediaType || source.media_type).toLowerCase();
 
   if (type.indexOf('image') > -1 || type === '图片') return 'image';
   if (type.indexOf('video') > -1 || type === '视频') return 'video';
 
-  return getMediaTypeByPath(item.url || item.fileUrl || item.file_url || item.path || item.previewUrl);
+  return getMediaTypeByPath(
+    source.url ||
+      source.fileUrl ||
+      source.file_url ||
+      source.mediaUrl ||
+      source.media_url ||
+      source.materialUrl ||
+      source.material_url ||
+      source.path ||
+      source.previewUrl,
+  );
 };
 
 const getMaterialDuration = (item = {}) => {
@@ -1456,7 +1591,116 @@ const getFailureReason = (item = {}) =>
 const getShanjianData = (item = {}) =>
   getObject(item.shanjianData || item.shanjian_data || (item.raw && (item.raw.shanjianData || item.raw.shanjian_data)));
 
+const getProductionPayloadObjects = (item = {}) => {
+  const source = getObject(item);
+  const raw = getObject(source.raw);
+  const detail = getObject(source.detail);
+  const keys = [
+    'payloadJson',
+    'payload_json',
+    'productionPayload',
+    'production_payload',
+    'draftPayload',
+    'draft_payload',
+    'requestPayload',
+    'request_payload',
+    'createPayload',
+    'create_payload',
+    'jsonPayload',
+    'json_payload',
+    'json',
+    'payload',
+    'data',
+  ];
+  const objects = [];
+  const appendObject = (value) => {
+    const object = getObject(value);
+
+    if (object && typeof object === 'object' && !Array.isArray(object) && Object.keys(object).length) {
+      objects.push(object);
+    }
+  };
+
+  appendObject(source);
+  appendObject(getShanjianData(source));
+  keys.forEach((key) => appendObject(source[key]));
+
+  if (Object.keys(raw).length) {
+    appendObject(raw);
+    appendObject(getShanjianData(raw));
+    keys.forEach((key) => appendObject(raw[key]));
+  }
+
+  if (Object.keys(detail).length) {
+    appendObject(detail);
+    appendObject(getShanjianData(detail));
+    keys.forEach((key) => appendObject(detail[key]));
+  }
+
+  return objects;
+};
+
 const getProcessRules = (shanjianData = {}) => getObject(shanjianData.processRules || shanjianData.process_rules);
+
+const getHumanValue = (item = {}, field = 'id') => {
+  const source = getObject(item);
+  const shanjianData = getShanjianData(source);
+  const human = getObject(
+    source.human ||
+      source.digitalHuman ||
+      source.digital_human ||
+      source.aiHuman ||
+      source.ai_human ||
+      source.virtualman ||
+      shanjianData.human ||
+      shanjianData.digitalHuman ||
+      shanjianData.digital_human ||
+      shanjianData.aiHuman ||
+      shanjianData.ai_human ||
+      shanjianData.virtualman,
+  );
+
+  if (field === 'name') {
+    return pickText(
+      source.aiHumanName,
+      source.ai_human_name,
+      source.humanName,
+      source.human_name,
+      source.virtualmanName,
+      source.virtualman_name,
+      shanjianData.aiHumanName,
+      shanjianData.ai_human_name,
+      shanjianData.humanName,
+      shanjianData.human_name,
+      shanjianData.virtualmanName,
+      shanjianData.virtualman_name,
+      human.name,
+      human.title,
+    );
+  }
+
+  return pickText(
+    source.aiHumanId,
+    source.ai_human_id,
+    source.humanId,
+    source.human_id,
+    source.virtualmanId,
+    source.virtualman_id,
+    shanjianData.aiHumanId,
+    shanjianData.ai_human_id,
+    shanjianData.humanId,
+    shanjianData.human_id,
+    shanjianData.virtualmanId,
+    shanjianData.virtualman_id,
+    human.id,
+    human.humanId,
+    human.human_id,
+    human.aiHumanId,
+    human.ai_human_id,
+    human.virtualmanId,
+    human.virtualman_id,
+  );
+};
 
 const getFirstFrameCover = (item = {}) => {
   const shanjianData = getShanjianData(item);
@@ -1525,32 +1769,88 @@ const getTemplatePreviewUrl = (item = {}, type = 'video') =>
       item.cover_url,
   );
 
-const getMaterialUrl = (item = {}) =>
-  formatApiUrl(
-    item.fileUrl ||
-      item.file_url ||
-      item.url ||
-      item.path ||
-      item.videoUrl ||
-      item.video_url ||
-      item.imageUrl ||
-      item.image_url,
+const getMaterialSourceObject = (item = {}) => {
+  if (typeof item === 'string') return { url: item };
+
+  const source = getObject(item);
+  const nestedKeys = ['material', 'media', 'file', 'resource', 'asset', 'item', 'data'];
+  const nested = nestedKeys.map((key) => getObject(source[key])).find((object) => object && Object.keys(object).length);
+
+  return nested
+    ? {
+        ...nested,
+        ...source,
+        url:
+          source.url ||
+          source.fileUrl ||
+          source.file_url ||
+          source.mediaUrl ||
+          source.media_url ||
+          nested.url ||
+          nested.fileUrl ||
+          nested.file_url ||
+          nested.mediaUrl ||
+          nested.media_url,
+      }
+    : source;
+};
+
+const getObjectChildren = (value = {}) => {
+  const source = getObject(value);
+
+  return Object.keys(source)
+    .map((key) => getObject(source[key]))
+    .filter((item) => item && typeof item === 'object' && !Array.isArray(item) && Object.keys(item).length);
+};
+
+const getMaterialUrl = (item = {}) => {
+  const source = getMaterialSourceObject(item);
+
+  return formatApiUrl(
+    source.fileUrl ||
+      source.file_url ||
+      source.url ||
+      source.mediaUrl ||
+      source.media_url ||
+      source.materialUrl ||
+      source.material_url ||
+      source.sourceUrl ||
+      source.source_url ||
+      source.resourceUrl ||
+      source.resource_url ||
+      source.assetUrl ||
+      source.asset_url ||
+      source.downloadUrl ||
+      source.download_url ||
+      source.ossUrl ||
+      source.oss_url ||
+      source.fullPath ||
+      source.full_path ||
+      source.src ||
+      source.path ||
+      source.videoUrl ||
+      source.video_url ||
+      source.imageUrl ||
+      source.image_url,
   );
+};
 
 const getMaterialType = (item = {}) => {
-  const type = getText(item.type || item.materialType || item.material_type || item.mediaType || item.media_type);
+  const source = getMaterialSourceObject(item);
+  const type = getText(source.type || source.materialType || source.material_type || source.mediaType || source.media_type);
 
   if (type.toLowerCase().indexOf('image') > -1 || type === '图片') return 'image';
   if (type.toLowerCase().indexOf('video') > -1 || type === '视频') return 'video';
 
-  return getMediaTypeByPath(getMaterialUrl(item));
+  return getMediaTypeByPath(getMaterialUrl(source));
 };
 
 const getMaterialCoverUrl = (item = {}, materialType = '') => {
+  const source = getMaterialSourceObject(item);
   const coverUrl = formatApiUrl(
-    item.coverUrl || item.cover_url || item.thumbnailUrl || item.thumbnail_url || item.imageUrl || item.image_url,
+    source.coverUrl || source.cover_url || source.thumbnailUrl || source.thumbnail_url || source.imageUrl || source.image_url,
   );
-  const previewUrl = formatApiUrl(item.previewUrl || item.preview_url);
+  const previewUrl = formatApiUrl(source.previewUrl || source.preview_url);
 
   if (coverUrl) return coverUrl;
   if (previewUrl && (materialType === 'image' || isImageUrl(previewUrl))) return previewUrl;
@@ -1570,14 +1870,129 @@ const getMaterialPreviewMeta = (item = {}) => {
   };
 };
 
+const getMaterialSourceArray = (value) => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    const array = getArray(value);
+
+    if (array.length) return array;
+    return value
+      .split(/[\n,，]+/)
+      .map((item) => getText(item))
+      .filter(Boolean);
+  }
+  if (value && typeof value === 'object' && getMaterialUrl(value)) return [value];
+
+  return getArray(value);
+};
+
+const getSceneMaterialsFromSource = (scene = {}) =>
+  []
+    .concat(getMaterialSourceArray(scene && (scene.material || scene.material_url || scene.materialUrl)))
+    .concat(getMaterialSourceArray(scene && (scene.media || scene.file || scene.resource || scene.asset)))
+    .concat(getMaterialSourceArray(scene && (scene.materials || scene.materialList || scene.material_list)))
+    .concat(getMaterialSourceArray(scene && (scene.materialUrls || scene.material_urls)))
+    .concat(getMaterialSourceArray(scene && (scene.materialUrlList || scene.material_url_list)))
+    .concat(getMaterialSourceArray(scene && (scene.files || scene.fileList || scene.file_list)))
+    .concat(getMaterialSourceArray(scene && (scene.items || scene.mediaList || scene.media_list || scene.resources)))
+    .concat(getMaterialSourceArray(scene && (scene.assets || scene.assetList || scene.asset_list)))
+    .concat(getMaterialSourceArray(scene && (scene['素材'] || scene['素材列表'])));
+
+const getPayloadJsonSceneList = (value = {}) => {
+  const candidates = [];
+  const visited = [];
+  const collectPayloadJson = (sourceValue, depth = 0) => {
+    const source = getObject(sourceValue);
+
+    if (!source || typeof source !== 'object' || Array.isArray(source) || depth > 5) return;
+    if (visited.includes(source)) return;
+    visited.push(source);
+
+    const payloadJson = getObject(source.payloadJson || source.payload_json);
+    if (payloadJson && Object.keys(payloadJson).length) candidates.push(payloadJson);
+
+    getObjectChildren(source).forEach((child) => collectPayloadJson(child, depth + 1));
+  };
+
+  collectPayloadJson(value);
+
+  for (let index = 0; index < candidates.length; index += 1) {
+    const item = candidates[index];
+    const scenes = item.sceneList || item.scene_list || item.scenes;
+    const list = Array.isArray(scenes) ? scenes : getArray(scenes);
+
+    if (list.length) {
+      return list.map((scene) => {
+        const sourceScene = getObject(scene);
+        const directMaterials = getSceneMaterialsFromSource(sourceScene);
+
+        return {
+          ...sourceScene,
+          materials: directMaterials,
+        };
+      });
+    }
+  }
+
+  return [];
+};
+
+const getRawSceneMaterials = (...values) => {
+  const visit = (value, depth = 0) => {
+    if (!value || depth > 4) return [];
+    if (Array.isArray(value)) {
+      return value.reduce((items, scene) => items.concat(getSceneMaterialsFromSource(scene)), []);
+    }
+    if (typeof value !== 'object') return [];
+
+    const payloadJsonSceneMaterials = visit(getPayloadJsonSceneList(value), depth + 1);
+    if (payloadJsonSceneMaterials.length) return payloadJsonSceneMaterials;
+
+    const scenes = value.scenes || value.sceneList || value.scene_list || value.storyboards || value.shots;
+    const sceneMaterials = visit(scenes, depth + 1);
+    if (sceneMaterials.length) return sceneMaterials;
+
+    return visit(
+      value.productionPayload ||
+        value.production_payload ||
+        value.draftPayload ||
+        value.draft_payload ||
+        value.payloadJson ||
+        value.payload_json ||
+        value.requestPayload ||
+        value.request_payload ||
+        value.shanjianData ||
+        value.shanjian_data ||
+        value.data ||
+        value.payload,
+      depth + 1,
+    );
+  };
+
+  return values.reduce((items, value) => items.concat(visit(value)), []);
+};
+
 const getDetailMaterials = (item = {}) => {
   const shanjianData = getShanjianData(item);
+  const payloadObjects = getProductionPayloadObjects(item);
+  const payloadMaterials = payloadObjects.reduce(
+    (items, object) =>
+      items
+        .concat(getArray(object.materials))
+        .concat(getArray(object.materialList || object.material_list))
+        .concat(getArray(object.selectedMaterials || object.selected_materials))
+        .concat(getArray(object.clipMaterials || object.clip_materials))
+        .concat(getRawSceneMaterials(object)),
+    [],
+  );
 
   return []
     .concat(getArray(item.materials))
     .concat(getArray(item.materialList || item.material_list))
+    .concat(getArray(item.selectedMaterials || item.selected_materials))
     .concat(getArray(item.clipMaterials || item.clip_materials))
-    .concat(getArray(shanjianData.materials));
+    .concat(getArray(shanjianData.materials))
+    .concat(payloadMaterials);
 };
 
 const getBgmusicUrl = (item = {}) => {
@@ -1616,17 +2031,21 @@ const normalizePrefillMaterials = (items = []) => {
 
   return items
     .map((item, index) => {
-      const url = getMaterialUrl(item);
-      const type = getMaterialType(item);
-      const duration = getMaterialDuration(item);
-      const previewMeta = getMaterialPreviewMeta(item);
+      const source = getMaterialSourceObject(item);
+      const url = getMaterialUrl(source);
+      const type = getMaterialType(source);
+      const duration = getMaterialDuration({
+        ...source,
+        type,
+      });
+      const previewMeta = getMaterialPreviewMeta(source);
 
       if (!url || seen[url]) return null;
       seen[url] = true;
 
       return {
-        id: pickText(item.id, item.materialId, item.material_id, url) || `prefill-material-${index}`,
-        title: pickText(item.title, item.name) || `素材 ${index + 1}`,
+        id: pickText(source.id, source.materialId, source.material_id, source.fileId, source.file_id, url) || `prefill-material-${index}`,
+        title: pickText(source.title, source.name, source.fileName, source.file_name) || `素材 ${index + 1}`,
         type,
         url,
         mediaUrl: url,
@@ -1635,12 +2054,158 @@ const normalizePrefillMaterials = (items = []) => {
         duration,
         durationText: formatDuration(duration),
         metaText:
-          pickText(item.title, item.name, item.metaText, item.meta_text) ||
+          pickText(source.title, source.name, source.metaText, source.meta_text) ||
           `${type === 'video' ? '已选视频素材' : '已选图片素材'} · ${formatDuration(duration)}`,
       };
     })
     .filter(Boolean);
 };
+
+const buildSubmitMaterial = (material = {}, fileUrl = '') => {
+  const type = getMaterialType({
+    ...material,
+    url: fileUrl || material.url || material.mediaUrl || material.fileUrl || material.file_url,
+  });
+  const submitUrl = getSubmitMaterialUrl({
+    fileUrl: fileUrl || getMaterialUrl(material),
+    type,
+  });
+  const duration = getMaterialDuration({
+    ...material,
+    type,
+  });
+
+  if (!submitUrl) return null;
+
+  return {
+    id: pickText(material.id, material.materialId, material.material_id, material.fileId, material.file_id, submitUrl),
+    title: pickText(material.title, material.name, material.fileName, material.file_name) || '素材',
+    type,
+    fileUrl: submitUrl,
+    file_url: submitUrl,
+    url: submitUrl,
+    mediaUrl: submitUrl,
+    media_url: submitUrl,
+    duration,
+    durationText: formatDuration(duration),
+    duration_text: formatDuration(duration),
+    durationSeconds: duration,
+    duration_seconds: duration,
+    soundSwitch: false,
+  };
+};
+
+const cleanSceneText = (value = '') =>
+  getText(value)
+    .replace(/^\s*(?:【?(?:标题|话题|标签)】?)\s*[:：].*$/i, '')
+    .replace(/^\s*(?:【?(?:文案|正文|内容|口播)】?)\s*[:：]?\s*/i, '')
+    .replace(/^\s*(?:分镜|镜头|场景|片段)\s*[第]?\s*[0-9０-９一二三四五六七八九十百]*\s*[）).、:：-]?\s*/i, '')
+    .replace(/^\s*\d+\s*[.、)]\s*/, '')
+    .trim();
+
+const cleanScriptContent = (content = '') =>
+  `${content || ''}`
+    .split(/\r?\n/)
+    .map(cleanSceneText)
+    .filter(Boolean)
+    .join('\n');
+
+const createScene = (content = '', materials = []) => ({
+  id: `scene-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+  content: cleanSceneText(content),
+  materials: materials || [],
+});
+
+const splitScriptToSceneTexts = (script = '') =>
+  cleanScriptContent(script)
+    .split(/\n{2,}|\n(?=\d+[.、])|(?=\s*(?:分镜|镜头|场景|片段)\s*[第]?\s*[0-9０-９一二三四五六七八九十百]*\s*[）).、:：-]?)|(?=第[一二三四五六七八九十]+[个段幕镜])/)
+    .map(cleanSceneText)
+    .filter(Boolean);
+
+const getLineBreakCount = (text = '') => (`${text || ''}`.match(/\n/g) || []).length;
+
+const splitSceneInputText = (text = '', previousText = '', cursor = -1) => {
+  const source = `${text || ''}`.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const previous = `${previousText || ''}`.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  if (getLineBreakCount(source) <= getLineBreakCount(previous)) return null;
+
+  let splitIndex = Number(cursor) - 1;
+
+  if (splitIndex < 0 || source.charAt(splitIndex) !== '\n') {
+    splitIndex = source.indexOf('\n');
+  }
+  if (splitIndex < 0) return null;
+
+  return {
+    before: source.slice(0, splitIndex),
+    after: source.slice(splitIndex + 1),
+  };
+};
+
+const buildScenesFromScript = (script = '', materials = []) => {
+  const chunks = splitScriptToSceneTexts(script);
+
+  if (chunks.length) return chunks.map((content, index) => createScene(content, index === 0 ? materials : []));
+
+  return [createScene(getText(script), materials)];
+};
+
+const getSceneMaterialList = (scenes = []) =>
+  (scenes || []).reduce((items, scene) => items.concat((scene && scene.materials) || []), []);
+
+const getSceneListFromObject = (...values) => {
+  const visit = (value, depth = 0) => {
+    if (!value || depth > 4) return [];
+    if (Array.isArray(value)) return value;
+    if (typeof value !== 'object') return [];
+
+    const payloadJsonSceneList = getPayloadJsonSceneList(value);
+    if (payloadJsonSceneList.length) return payloadJsonSceneList;
+
+    const direct = value.scenes || value.sceneList || value.scene_list || value.storyboards || value.shots;
+    const directList = visit(direct, depth + 1);
+    if (directList.length) return directList;
+
+    const nested =
+      value.productionPayload ||
+      value.production_payload ||
+      value.draftPayload ||
+      value.draft_payload ||
+      value.payloadJson ||
+      value.payload_json ||
+      value.requestPayload ||
+      value.request_payload ||
+      value.shanjianData ||
+      value.shanjian_data ||
+      value.data ||
+      value.payload;
+    return visit(nested, depth + 1);
+  };
+
+  for (let index = 0; index < values.length; index += 1) {
+    const list = visit(values[index]);
+    if (list.length) return list;
+  }
+
+  return [];
+};
+
+const normalizePrefillScenes = (...values) =>
+  getSceneListFromObject(...values)
+    .map((scene, index) => {
+      const source = getObject(scene);
+      const captions = getObject(source.captions || source.caption);
+      const content = cleanSceneText(
+        pickText(source.content, source.text, source.script, captions.content, captions.text, source.captions, source.caption),
+      );
+      const materials = normalizePrefillMaterials(
+        getSceneMaterialsFromSource(source),
+      );
+
+      return content || materials.length ? createScene(content || `分镜 ${index + 1}`, materials) : null;
+    })
+    .filter(Boolean);
 
 const normalizePrefillCoverFile = (item = {}) => {
   const coverUrl = getCoverFileUrl(item);
@@ -1710,35 +2275,51 @@ const getTaskRecordId = (item = {}) =>
     item.record_id,
   );
 
+const getDraftRecordId = (item = {}) => {
+  const recordId = pickText(
+    item.draftRecordId,
+    item.draft_record_id,
+    item.draftId,
+    item.draft_id,
+    item.id,
+    item.videoId,
+    item.video_id,
+    item.recordId,
+    item.record_id,
+  );
+
+  return /^mix-task-\d+$/.test(recordId) ? '' : recordId;
+};
+
 const buildProductionPrefillDraft = (item = {}, productionType = 'mix') => {
   const source = mergeDetailSource(item);
   const shanjianData = getShanjianData(source);
+  const payloadObjects = getProductionPayloadObjects(source);
   const firstFrameCover = getFirstFrameCover(source);
   const selectedMaterials = normalizePrefillMaterials(getDetailMaterials(source));
-  const draftRecordId = getTaskRecordId(source);
+  const scenes = normalizePrefillScenes(source, shanjianData, ...payloadObjects);
+  const draftRecordId = getDraftRecordId(source);
+  const humanId = pickText(getHumanValue(source), ...payloadObjects.map((object) => getHumanValue(object)));
+  const normalizedType = inferProductionTypeFromSceneData(
+    {
+      productionType: pickText(source.productionType, source.production_type, shanjianData.productionType, shanjianData.production_type),
+      fallback: productionType,
+      scenes,
+      humanId,
+    },
+  );
 
   return {
     draftRecordId,
     id: draftRecordId,
-    productionType,
+    productionType: normalizedType,
     source: 'videoDetailRemake',
     title: pickText(source.title, source.name),
     topic: pickText(source.topic, source.tags, source.tag),
     script: pickText(source.script, source.content, source.text, source.desc),
     content: pickText(source.script, source.content, source.text, source.desc),
-    humanId: pickText(
-      source.aiHumanId,
-      source.ai_human_id,
-      source.humanId,
-      source.human_id,
-      source.virtualmanId,
-      source.virtualman_id,
-      shanjianData.aiHumanId,
-      shanjianData.ai_human_id,
-      shanjianData.virtualmanId,
-      shanjianData.virtualman_id,
-    ),
-    humanName: pickText(source.aiHumanName, source.ai_human_name, source.humanName, source.human_name, source.virtualmanName),
+    humanId,
+    humanName: pickText(getHumanValue(source, 'name'), ...payloadObjects.map((object) => getHumanValue(object, 'name'))),
     humanPreviewUrl: formatApiUrl(source.humanPreviewUrl || source.human_preview_url || source.avatarUrl || source.avatar_url),
     voiceId: pickText(source.voiceId, source.voice_id, source.speakerId, source.speaker_id, shanjianData.speakerId, shanjianData.speaker_id),
     voiceName: pickText(source.voiceName, source.voice_name, source.speakerName, source.speaker_name),
@@ -1759,6 +2340,7 @@ const buildProductionPrefillDraft = (item = {}, productionType = 'mix') => {
     coverFile: normalizePrefillCoverFile(source),
     selectedMaterials,
     materials: selectedMaterials,
+    scenes,
     createdAt: Date.now(),
   };
 };
@@ -1813,6 +2395,7 @@ Page({
     pageTitle: '素材混剪',
     mode: 'list',
     productionType: 'mix',
+    productionModes: PRODUCTION_MODE_TABS,
     isDirectCreate: false,
     createBackText: '返回列表',
     list: [],
@@ -1822,6 +2405,7 @@ Page({
     errorText: '',
     isSavingDraft: false,
     draftRecordId: '',
+    isDraftContinuation: false,
     page: 1,
     nextCursor: '',
     hasMore: true,
@@ -1853,6 +2437,11 @@ Page({
     presetList: [],
     presetErrorText: '',
     selectedMaterials: [],
+    activeSceneId: '',
+    focusedSceneId: '',
+    scenes: [],
+    sceneCount: 0,
+    sceneMaterialCount: 0,
     coverFile: null,
     materials: [],
     materialTotalCount: 0,
@@ -1875,17 +2464,25 @@ Page({
   formTitleDraft: '',
   topicInputDraft: '',
   formScriptDraft: '',
+  messageSubscribeRequested: false,
 
   onLoad(options = {}) {
     if (!requireLogin()) return;
 
     const source = getText(options.source || options.from);
     const isDirectCreate = getText(options.mode) === 'create';
-    const productionType = source === 'videoManager' ? 'oral' : 'mix';
+    const requestedProductionType = getText(options.productionType || options.production_type);
+    let fallbackProductionType = 'mix';
+
+    if (source === 'videoManager') fallbackProductionType = 'oral';
+    if (source === 'videoChat') fallbackProductionType = 'professional';
+
+    const productionType = normalizeProductionType(requestedProductionType, fallbackProductionType);
+    const productionConfig = getProductionConfig(productionType);
 
     preloadSubscribeMessageTemplates({
-      type: productionType === 'oral' ? 'video' : 'mixVideo',
-      title: productionType === 'oral' ? '视频生成' : '混剪生成',
+      type: productionConfig.subscribeType,
+      title: productionConfig.subscribeTitle,
     });
 
     this.showShareMenu();
@@ -1893,7 +2490,7 @@ Page({
     if (isDirectCreate) {
       this.resetForm();
       this.setData({
-        pageTitle: source === 'videoManager' ? '视频创建' : '素材混剪',
+        pageTitle: productionConfig.pageTitle,
         mode: 'create',
         productionType,
         isDirectCreate: true,
@@ -2037,10 +2634,12 @@ Page({
 
   openCreate() {
     this.resetForm();
+    const productionConfig = getProductionConfig('mix');
+
     this.setData({
-      pageTitle: '素材混剪',
+      pageTitle: productionConfig.pageTitle,
       mode: 'create',
-      productionType: 'mix',
+      productionType: productionConfig.key,
       isDirectCreate: false,
       createBackText: '返回列表',
       draftRecordId: '',
@@ -2062,6 +2661,7 @@ Page({
       createBackText: '返回列表',
       detailItem: null,
       draftRecordId: '',
+      isDraftContinuation: false,
     });
   },
 
@@ -2119,20 +2719,24 @@ Page({
     }
 
     const prefillDraft = buildProductionPrefillDraft(detailItem, 'mix');
+    const productionType = normalizeProductionType(prefillDraft.productionType, 'mix');
+    const draftRecordId = prefillDraft.draftRecordId || getDraftRecordId(detailItem);
 
     wx.setStorageSync(PRODUCTION_PREFILL_STORAGE_KEY, prefillDraft);
     this.resetForm();
     this.setData({
       pageTitle: '继续制作',
       mode: 'create',
-      productionType: prefillDraft.productionType === 'oral' ? 'oral' : 'mix',
+      productionType,
       isDirectCreate: false,
       createBackText: '返回列表',
-      draftRecordId: prefillDraft.draftRecordId || getTaskRecordId(detailItem),
+      draftRecordId,
+      isDraftContinuation: true,
     });
     this.applyProductionPrefill({
       prefill: '1',
       draft: '1',
+      draftId: draftRecordId,
     });
     this.applyDefaultCreateSelections();
   },
@@ -2176,12 +2780,15 @@ Page({
       if (loadingShown) wx.hideLoading();
     }
 
-    wx.setStorageSync(PRODUCTION_PREFILL_STORAGE_KEY, buildProductionPrefillDraft(detailItem, 'mix'));
+    const prefillDraft = buildProductionPrefillDraft(detailItem, 'mix');
+    const productionType = normalizeProductionType(prefillDraft.productionType, 'mix');
+
+    wx.setStorageSync(PRODUCTION_PREFILL_STORAGE_KEY, prefillDraft);
     this.resetForm();
     this.setData({
       pageTitle: '重新制作',
       mode: 'create',
-      productionType: 'mix',
+      productionType,
       isDirectCreate: false,
       createBackText: '返回列表',
       draftRecordId: '',
@@ -2197,6 +2804,7 @@ Page({
     this.formTitleDraft = '';
     this.topicInputDraft = '';
     this.formScriptDraft = '';
+    this.messageSubscribeRequested = false;
     this.setData({
       formTitle: '',
       formTopic: '',
@@ -2222,12 +2830,113 @@ Page({
       presetPanelVisible: false,
       presetErrorText: '',
       selectedMaterials: [],
+      activeSceneId: '',
+      focusedSceneId: '',
+      scenes: buildScenesFromScript(''),
+      sceneCount: 1,
+      sceneMaterialCount: 0,
       coverFile: null,
       materials: [],
       materialTotalCount: 0,
       totalMaterialDurationText: '0:00',
       draftRecordId: '',
+      isDraftContinuation: false,
     });
+  },
+
+  refreshSceneStats(scenes = this.data.scenes) {
+    const sceneMaterials = getSceneMaterialList(scenes);
+
+    return {
+      scenes,
+      sceneCount: scenes.length,
+      sceneMaterialCount: sceneMaterials.length,
+      materialTotalCount: this.getMaterialTotalCount(this.data.materials, this.data.selectedMaterials, scenes),
+      totalMaterialDurationText: this.getTotalMaterialDurationText(this.data.materials, this.data.selectedMaterials, scenes),
+    };
+  },
+
+  switchProductionType(e) {
+    this.syncFormDraftsToData();
+
+    const nextType = normalizeProductionType(e.currentTarget.dataset.type, this.data.productionType);
+
+    if (nextType === this.data.productionType || this.data.isSubmitting || this.data.isSavingDraft) return;
+
+    const currentType = this.data.productionType;
+    const currentIsCustom = isCustomMixcutProduction(currentType);
+    const nextIsCustom = isCustomMixcutProduction(nextType);
+    const currentConfig = getProductionConfig(currentType);
+    const nextConfig = getProductionConfig(nextType);
+    const sceneChanged = currentConfig.templateScene !== nextConfig.templateScene;
+    const data = {
+      productionType: nextType,
+      pageTitle: this.data.isDirectCreate ? nextConfig.pageTitle : this.data.pageTitle,
+      activeSceneId: '',
+      focusedSceneId: '',
+      presetPanelVisible: false,
+      draftRecordId: '',
+      isDraftContinuation: false,
+    };
+
+    if (sceneChanged) {
+      data.selectedVideoTemplateId = '';
+      data.selectedVideoTemplateName = '';
+      data.selectedVideoTemplatePreviewUrl = '';
+      data.selectedCoverTemplateId = '';
+      data.selectedCoverTemplateName = '';
+      data.selectedCoverTemplatePreviewUrl = '';
+    }
+
+    if (needsHumanForProduction(currentType) !== needsHumanForProduction(nextType)) {
+      data.selectedHumanId = '';
+      data.selectedHumanName = '';
+      data.selectedHumanPreviewUrl = '';
+    }
+
+    if (!currentIsCustom && nextIsCustom) {
+      const cleanFormScript = cleanScriptContent(this.formScriptDraft);
+
+      this.formScriptDraft = cleanFormScript;
+      data.formScript = cleanFormScript;
+      data.scriptLength = cleanFormScript.length;
+      data.scenes = buildScenesFromScript(cleanFormScript, []);
+      data.materials = [];
+      data.selectedMaterials = [];
+    }
+
+    if (currentIsCustom && !nextIsCustom) {
+      const sceneScript = cleanScriptContent((this.data.scenes || []).map((scene) => getText(scene.content)).filter(Boolean).join('\n\n'));
+
+      data.materials = [];
+      data.selectedMaterials = [];
+      this.formScriptDraft = sceneScript;
+      data.formScript = sceneScript;
+      data.scriptLength = sceneScript.length;
+    }
+
+    if (currentIsCustom && nextIsCustom && sceneChanged) {
+      data.scenes = (this.data.scenes || []).map((scene) => createScene(scene.content));
+    }
+
+    if (!currentIsCustom && !nextIsCustom && sceneChanged) {
+      data.materials = [];
+      data.selectedMaterials = [];
+    }
+
+    const nextScenes = data.scenes || this.data.scenes;
+    const nextMaterials = data.materials || this.data.materials;
+    const nextSelectedMaterials = data.selectedMaterials || this.data.selectedMaterials;
+
+    Object.assign(data, {
+      sceneCount: nextScenes.length,
+      sceneMaterialCount: getSceneMaterialList(nextScenes).length,
+      materialTotalCount: this.getMaterialTotalCount(nextMaterials, nextSelectedMaterials, nextScenes),
+      totalMaterialDurationText: this.getTotalMaterialDurationText(nextMaterials, nextSelectedMaterials, nextScenes),
+    });
+
+    this.setData(data);
+    this.applyDefaultCreateSelections();
   },
 
   getCurrentFormValues() {
@@ -2339,20 +3048,81 @@ Page({
     const isRemakePrefill = isTruthyQuery(options.remake);
     const draft = shouldUseStorage ? wx.getStorageSync(PRODUCTION_PREFILL_STORAGE_KEY) || {} : {};
     const draftDetail = buildProductionPrefillDraft(draft.detail || draft.raw || draft, draft.productionType || this.data.productionType);
+    const draftPayloadObjects = getProductionPayloadObjects(draft);
+    const draftDetailPayloadObjects = getProductionPayloadObjects(draftDetail);
     const formTitle =
       decodeQueryText(options.title || options.formTitle || options.form_title || options.generatedTitle) ||
       pickText(draft.title, draft.generatedTitle, draftDetail.title);
     const formTopic =
       decodeQueryText(options.topic || options.tags || options.tag || options.generatedTopic) ||
       pickText(draft.topic, draft.generatedTopic, draftDetail.topic);
-    const formScript =
+    const formScript = cleanScriptContent(
       decodeQueryText(options.script || options.content || options.text || options.generatedContent) ||
-      pickText(draft.script, draft.content, draft.generatedContent, draftDetail.script);
-    const selectedMaterials = normalizePrefillMaterials(draft.selectedMaterials || draft.materials || draftDetail.selectedMaterials);
+        pickText(draft.script, draft.content, draft.generatedContent, draftDetail.script),
+    );
+    const selectedMaterials = normalizePrefillMaterials(
+      []
+        .concat(getArray(draft.selectedMaterials || draft.selected_materials))
+        .concat(getArray(draft.materials))
+        .concat(getArray(draftDetail.selectedMaterials || draftDetail.selected_materials))
+        .concat(getArray(draftDetail.materials))
+        .concat(getDetailMaterials(draft))
+        .concat(getDetailMaterials(draftDetail)),
+    );
+    const prefillScenes = normalizePrefillScenes(
+      draft,
+      draftDetail.scenes,
+      draftDetail.sceneList,
+      draftDetail,
+      ...draftPayloadObjects,
+      ...draftDetailPayloadObjects,
+      draft.scenes,
+      draft.sceneList,
+      draft.scene_list,
+      draft.storyboards,
+      draft.shots,
+    );
     const coverFile = draft.coverFile || draftDetail.coverFile || null;
-    const productionType = getText(draft.productionType || draftDetail.productionType);
-    const selectedHumanId = pickText(draft.humanId, draft.aiHumanId, draft.virtualmanId, draftDetail.humanId);
-    const selectedHumanName = pickText(draft.humanName, draft.aiHumanName, draft.virtualmanName, draftDetail.humanName);
+    const selectedHumanId = pickText(
+      getHumanValue(draft),
+      getHumanValue(draftDetail),
+      ...draftPayloadObjects.map((object) => getHumanValue(object)),
+      ...draftDetailPayloadObjects.map((object) => getHumanValue(object)),
+      draft.humanId,
+      draft.human_id,
+      draft.aiHumanId,
+      draft.ai_human_id,
+      draft.virtualmanId,
+      draft.virtualman_id,
+      draftDetail.humanId,
+    );
+    const selectedHumanName = pickText(
+      getHumanValue(draft, 'name'),
+      getHumanValue(draftDetail, 'name'),
+      ...draftPayloadObjects.map((object) => getHumanValue(object, 'name')),
+      ...draftDetailPayloadObjects.map((object) => getHumanValue(object, 'name')),
+      draft.humanName,
+      draft.human_name,
+      draft.aiHumanName,
+      draft.ai_human_name,
+      draft.virtualmanName,
+      draft.virtualman_name,
+      draftDetail.humanName,
+    );
+    const prefillSource = getText(draft.source || options.source);
+    const explicitProductionType = getText(draft.productionType || draft.production_type);
+    const requestedProductionType = explicitProductionType || getText(draftDetail.productionType);
+    const productionType =
+      prefillSource === 'videoChat'
+        ? normalizeProductionType(explicitProductionType, this.data.productionType)
+        : inferProductionTypeFromSceneData({
+            productionType: requestedProductionType,
+            fallback: this.data.productionType,
+            scenes: prefillScenes,
+            humanId: selectedHumanId,
+          });
+    const productionConfig = getProductionConfig(productionType);
+    const isCustomMixcut = isCustomMixcutProduction(productionType);
     const selectedVoiceId = pickText(draft.voiceId, draft.speakerId, draftDetail.voiceId);
     const selectedVoiceName = pickText(draft.voiceName, draft.speakerName, draftDetail.voiceName);
     const selectedVoiceSpeedRatio = getVoiceSpeedRatio({
@@ -2373,6 +3143,10 @@ Page({
     const draftRecordId = isRemakePrefill
       ? ''
       : pickText(
+          options.draftRecordId,
+          options.draft_record_id,
+          options.draftId,
+          options.draft_id,
           draft.draftRecordId,
           draft.draft_record_id,
           draft.id,
@@ -2394,6 +3168,7 @@ Page({
       !instructionSetType &&
       !coverFile &&
       !selectedMaterials.length &&
+      !prefillScenes.length &&
       !draftRecordId
     ) {
       return;
@@ -2404,9 +3179,16 @@ Page({
       formTopic,
       formScript,
     });
+    let sceneDrafts = buildScenesFromScript('');
+
+    if (isCustomMixcut) {
+      sceneDrafts = prefillScenes.length ? prefillScenes : buildScenesFromScript(formScript, []);
+    }
+    const prefillSelectedMaterials = isCustomMixcut ? [] : selectedMaterials;
 
     this.setData({
-      productionType: productionType === 'oral' || productionType === 'mix' ? productionType : this.data.productionType,
+      productionType,
+      pageTitle: this.data.isDirectCreate ? productionConfig.pageTitle : this.data.pageTitle,
       ...formDraftState,
       selectedHumanId,
       selectedHumanName,
@@ -2424,12 +3206,16 @@ Page({
       selectedMusicName: selectedMusicName || (selectedMusicUrl ? '已选择背景音乐' : ''),
       selectedMusicUrl,
       instructionSetType,
-      selectedMaterials,
+      selectedMaterials: prefillSelectedMaterials,
+      scenes: sceneDrafts,
       coverFile,
       materials: [],
-      materialTotalCount: this.getMaterialTotalCount([], selectedMaterials),
-      totalMaterialDurationText: this.getTotalMaterialDurationText([], selectedMaterials),
+      sceneCount: sceneDrafts.length,
+      sceneMaterialCount: getSceneMaterialList(sceneDrafts).length,
+      materialTotalCount: this.getMaterialTotalCount([], prefillSelectedMaterials, sceneDrafts),
+      totalMaterialDurationText: this.getTotalMaterialDurationText([], prefillSelectedMaterials, sceneDrafts),
       draftRecordId,
+      isDraftContinuation: !isRemakePrefill && Boolean(isTruthyQuery(options.draft) || draft.source === 'videoDraftContinue'),
     });
 
     if (shouldUseStorage) {
@@ -2466,7 +3252,7 @@ Page({
   },
 
   async loadTeamVideoPresets(options = {}) {
-    if (this.data.productionType !== 'oral') return [];
+    if (!needsHumanForProduction(this.data.productionType)) return [];
 
     if (!options.silent) {
       this.setData({
@@ -2544,7 +3330,7 @@ Page({
   },
 
   async applyDefaultTeamVideoPreset() {
-    if (this.data.mode !== 'create' || this.data.productionType !== 'oral' || this.hasCreateConfigSelections()) {
+    if (this.data.mode !== 'create' || !needsHumanForProduction(this.data.productionType) || this.hasCreateConfigSelections()) {
       return false;
     }
 
@@ -2553,7 +3339,7 @@ Page({
     });
     const defaultPresets = presetList.filter((item) => item.isDefault);
 
-    if (this.data.mode !== 'create' || this.data.productionType !== 'oral' || this.hasCreateConfigSelections()) {
+    if (this.data.mode !== 'create' || !needsHumanForProduction(this.data.productionType) || this.hasCreateConfigSelections()) {
       return false;
     }
 
@@ -2568,19 +3354,19 @@ Page({
   },
 
   getTemplateScene() {
-    return this.data.productionType === 'oral' ? ORAL_VIDEO_TEMPLATE_SCENE : MIX_VIDEO_TEMPLATE_SCENE;
+    return getProductionConfig(this.data.productionType).templateScene;
   },
 
   getCreateUrl() {
-    return this.data.productionType === 'oral' ? ORAL_VIDEO_CREATE_URL : MIX_CREATE_URL;
+    return getProductionConfig(this.data.productionType).createPaths[0];
   },
 
   getProductionScene() {
-    return this.data.productionType === 'oral' ? ORAL_VIDEO_PRODUCTION_SCENE : MIX_VIDEO_TEMPLATE_SCENE;
+    return getProductionConfig(this.data.productionType).productionScene;
   },
 
   openPresetPanel() {
-    if (this.data.productionType !== 'oral') return;
+    if (!needsHumanForProduction(this.data.productionType)) return;
 
     this.syncFormDraftsToData();
     this.setData({
@@ -2609,18 +3395,24 @@ Page({
     this.syncFormDraftsToData();
 
     const { type } = e.currentTarget.dataset;
+    const sceneId = getText(e.currentTarget.dataset.sceneId);
+    const activeScene = sceneId ? (this.data.scenes || []).find((scene) => scene.id === sceneId) : null;
     const selectedIdMap = {
       human: this.data.selectedHumanId,
       voice: this.data.selectedVoiceId,
       videoTemplate: this.data.selectedVideoTemplateId,
       coverTemplate: this.data.selectedCoverTemplateId,
       music: this.data.selectedMusicId || this.data.selectedMusicUrl,
-      material: this.data.selectedMaterials.map((item) => item.id).join(','),
+      material: (activeScene ? activeScene.materials || [] : this.data.selectedMaterials).map((item) => item.id).join(','),
     };
 
     if (type === 'material') {
-      wx.setStorageSync(MATERIAL_SELECTION_DRAFT_KEY, this.data.selectedMaterials);
+      wx.setStorageSync(MATERIAL_SELECTION_DRAFT_KEY, activeScene ? activeScene.materials || [] : this.data.selectedMaterials);
     }
+
+    this.setData({
+      activeSceneId: type === 'material' && sceneId ? sceneId : '',
+    });
 
     wx.navigateTo({
       url: `/pages/mixVideoSelect/index?type=${type}&selectedId=${encodeURIComponent(
@@ -2637,7 +3429,7 @@ Page({
     wx.removeStorageSync(SELECT_RESULT_KEY);
 
     if (option.type === 'human') {
-      if (this.data.productionType !== 'oral') return;
+      if (!needsHumanForProduction(this.data.productionType)) return;
 
       const data = {
         selectedHumanId: option.id,
@@ -2690,13 +3482,33 @@ Page({
 
     if (option.type === 'material') {
       const selectedMaterials = this.normalizeSelectedMaterials(option.items || []);
+      const { activeSceneId } = this.data;
+
+      if (isCustomMixcutProduction(this.data.productionType) && activeSceneId) {
+        const scenes = (this.data.scenes || []).map((scene) =>
+          scene.id === activeSceneId
+            ? {
+                ...scene,
+                materials: selectedMaterials,
+              }
+            : scene,
+        );
+
+        if (!this.canUseMaterials([], [], scenes)) return;
+
+        this.setData({
+          ...this.refreshSceneStats(scenes),
+          activeSceneId: '',
+        });
+        return;
+      }
 
       if (!this.canUseMaterials(this.data.materials, selectedMaterials)) return;
 
       this.setData({
         selectedMaterials,
-        materialTotalCount: this.getMaterialTotalCount(this.data.materials, selectedMaterials),
-        totalMaterialDurationText: this.getTotalMaterialDurationText(this.data.materials, selectedMaterials),
+        materialTotalCount: this.getMaterialTotalCount(this.data.materials, selectedMaterials, this.data.scenes),
+        totalMaterialDurationText: this.getTotalMaterialDurationText(this.data.materials, selectedMaterials, this.data.scenes),
       });
     }
   },
@@ -2731,7 +3543,7 @@ Page({
 
     await this.applyDefaultTeamVideoPreset();
 
-    if (this.data.productionType === 'oral' && !this.data.selectedHumanId) {
+    if (needsHumanForProduction(this.data.productionType) && !this.data.selectedHumanId) {
       const humanOptions = await this.loadDefaultOptions('human');
 
       if (this.data.mode === 'create' && !this.data.selectedHumanId && humanOptions.length === 1) {
@@ -2830,8 +3642,9 @@ Page({
     });
   },
 
-  chooseMaterials() {
+  chooseMaterials(e = {}) {
     this.syncFormDraftsToData();
+    const sceneId = getText(e.currentTarget && e.currentTarget.dataset.sceneId);
 
     wx.chooseMedia({
       count: 9,
@@ -2839,7 +3652,7 @@ Page({
       sourceType: ['album', 'camera'],
       maxDuration: MAX_VIDEO_DURATION,
       success: async (res) => {
-        await this.handlePickedMaterials(res);
+        await this.handlePickedMaterials(res, '', sceneId);
       },
       fail: (err) => {
         if (this.isCancelError(err)) return;
@@ -2848,7 +3661,7 @@ Page({
     });
   },
 
-  async handlePickedMaterials(res = {}, materialType = '') {
+  async handlePickedMaterials(res = {}, materialType = '', sceneId = '') {
     const fileType = getText(res.type) || materialType;
     const tempFiles = (res.tempFiles || []).map((file) => ({
       ...file,
@@ -2866,14 +3679,30 @@ Page({
 
     if (!files.length) return;
 
+    if (isCustomMixcutProduction(this.data.productionType) && sceneId) {
+      const scenes = (this.data.scenes || []).map((scene) =>
+        scene.id === sceneId
+          ? {
+              ...scene,
+              materials: (scene.materials || []).concat(files),
+            }
+          : scene,
+      );
+
+      if (!this.canUseMaterials([], [], scenes)) return;
+
+      this.setData(this.refreshSceneStats(scenes));
+      return;
+    }
+
     const materials = this.data.materials.concat(files);
 
-    if (!this.canUseMaterials(materials, this.data.selectedMaterials)) return;
+    if (!this.canUseMaterials(materials, this.data.selectedMaterials, this.data.scenes)) return;
 
     this.setData({
       materials,
-      materialTotalCount: this.getMaterialTotalCount(materials, this.data.selectedMaterials),
-      totalMaterialDurationText: this.getTotalMaterialDurationText(materials, this.data.selectedMaterials),
+      materialTotalCount: this.getMaterialTotalCount(materials, this.data.selectedMaterials, this.data.scenes),
+      totalMaterialDurationText: this.getTotalMaterialDurationText(materials, this.data.selectedMaterials, this.data.scenes),
     });
   },
 
@@ -2886,8 +3715,8 @@ Page({
     materials.splice(index, 1);
     this.setData({
       materials,
-      materialTotalCount: this.getMaterialTotalCount(materials, this.data.selectedMaterials),
-      totalMaterialDurationText: this.getTotalMaterialDurationText(materials, this.data.selectedMaterials),
+      materialTotalCount: this.getMaterialTotalCount(materials, this.data.selectedMaterials, this.data.scenes),
+      totalMaterialDurationText: this.getTotalMaterialDurationText(materials, this.data.selectedMaterials, this.data.scenes),
     });
   },
 
@@ -2900,30 +3729,121 @@ Page({
     selectedMaterials.splice(index, 1);
     this.setData({
       selectedMaterials,
-      materialTotalCount: this.getMaterialTotalCount(this.data.materials, selectedMaterials),
-      totalMaterialDurationText: this.getTotalMaterialDurationText(this.data.materials, selectedMaterials),
+      materialTotalCount: this.getMaterialTotalCount(this.data.materials, selectedMaterials, this.data.scenes),
+      totalMaterialDurationText: this.getTotalMaterialDurationText(this.data.materials, selectedMaterials, this.data.scenes),
     });
   },
 
-  getMaterialTotalCount(materials = [], selectedMaterials = []) {
-    return (materials || []).length + (selectedMaterials || []).length;
+  addScene() {
+    this.syncFormDraftsToData();
+
+    const scenes = (this.data.scenes || []).concat(createScene(''));
+
+    this.setData(this.refreshSceneStats(scenes));
   },
 
-  getTotalMaterialDurationText(materials = [], selectedMaterials = []) {
-    const total = getMaterialsTotalDuration(materials, selectedMaterials);
+  splitScriptToScenes() {
+    const { formScript } = this.syncFormDraftsToData();
+    const sceneMaterials = getSceneMaterialList(this.data.scenes);
+    const scenes = buildScenesFromScript(formScript, sceneMaterials);
+
+    this.setData(this.refreshSceneStats(scenes));
+  },
+
+  onSceneInput(e) {
+    const sceneId = getText(e.currentTarget.dataset.sceneId);
+    const content = `${getEventValue(e) || ''}`;
+    const currentScenes = this.data.scenes || [];
+    const targetIndex = currentScenes.findIndex((scene) => scene.id === sceneId);
+
+    if (targetIndex === -1) return;
+
+    const targetScene = currentScenes[targetIndex];
+    const splitResult = splitSceneInputText(content, targetScene.content, e.detail && e.detail.cursor);
+
+    if (splitResult) {
+      const nextScene = {
+        ...createScene(''),
+        content: splitResult.after,
+      };
+      const scenes = currentScenes
+        .slice(0, targetIndex)
+        .concat(
+          {
+            ...targetScene,
+            content: splitResult.before,
+          },
+          nextScene,
+          currentScenes.slice(targetIndex + 1),
+        );
+
+      this.setData({
+        ...this.refreshSceneStats(scenes),
+        focusedSceneId: nextScene.id,
+      });
+      return;
+    }
+
+    const scenes = currentScenes.map((scene) => (scene.id === sceneId ? { ...scene, content } : scene));
+
+    this.setData({
+      scenes,
+      ...(this.data.focusedSceneId === sceneId ? { focusedSceneId: '' } : {}),
+    });
+  },
+
+  removeScene(e) {
+    const sceneId = getText(e.currentTarget.dataset.sceneId);
+    const scenes = (this.data.scenes || []).filter((scene) => scene.id !== sceneId);
+
+    if (!scenes.length) {
+      this.showToast('至少保留一个分镜');
+      return;
+    }
+
+    this.setData(this.refreshSceneStats(scenes));
+  },
+
+  removeSceneMaterial(e) {
+    const sceneId = getText(e.currentTarget.dataset.sceneId);
+    const index = Number(e.currentTarget.dataset.index);
+    const scenes = (this.data.scenes || []).map((scene) => {
+      if (scene.id !== sceneId) return scene;
+
+      const materials = (scene.materials || []).slice();
+      materials.splice(index, 1);
+
+      return {
+        ...scene,
+        materials,
+      };
+    });
+
+    this.setData(this.refreshSceneStats(scenes));
+  },
+
+  getMaterialTotalCount(materials = [], selectedMaterials = [], scenes = []) {
+    return (materials || []).length + (selectedMaterials || []).length + getSceneMaterialList(scenes).length;
+  },
+
+  getTotalMaterialDurationText(materials = [], selectedMaterials = [], scenes = []) {
+    const total = getMaterialsTotalDuration(materials.concat(getSceneMaterialList(scenes)), selectedMaterials);
 
     return formatDuration(total);
   },
 
-  getMaterialDurationError(materials = [], selectedMaterials = []) {
-    const allMaterials = materials.concat(selectedMaterials);
+  getMaterialDurationError(materials = [], selectedMaterials = [], scenes = []) {
+    const allMaterials = materials.concat(selectedMaterials).concat(getSceneMaterialList(scenes));
     const overLimitVideo = allMaterials.find((item) => {
       const type = getMaterialDurationType(item);
       const duration = getMaterialDuration(item);
 
       return type === 'video' && duration > MAX_VIDEO_DURATION;
     });
-    const totalDuration = getMaterialsTotalDuration(materials, selectedMaterials);
+    const totalDuration = getMaterialsTotalDuration(
+      materials.concat(getSceneMaterialList(scenes)),
+      selectedMaterials,
+    );
 
     if (overLimitVideo) return '单个视频素材不能超过 60 秒';
     if (totalDuration > MAX_TOTAL_MATERIAL_DURATION) {
@@ -2933,8 +3853,8 @@ Page({
     return '';
   },
 
-  canUseMaterials(materials = [], selectedMaterials = []) {
-    const error = this.getMaterialDurationError(materials, selectedMaterials);
+  canUseMaterials(materials = [], selectedMaterials = [], scenes = []) {
+    const error = this.getMaterialDurationError(materials, selectedMaterials, scenes);
 
     if (error) {
       this.showToast(error);
@@ -2958,7 +3878,8 @@ Page({
         this.data.selectedMusicUrl ||
         this.data.coverFile ||
         this.data.materials.length ||
-        this.data.selectedMaterials.length,
+        this.data.selectedMaterials.length ||
+        (this.data.scenes || []).some((scene) => getText(scene.content) || (scene.materials || []).length),
     );
   },
 
@@ -2972,7 +3893,7 @@ Page({
         this.showToast('请先填写或选择内容');
         return false;
       }
-      return this.canUseMaterials(this.data.materials, this.data.selectedMaterials);
+      return this.canUseMaterials(this.data.materials, this.data.selectedMaterials, this.data.scenes);
     }
 
     if (!formTitle) {
@@ -2983,11 +3904,15 @@ Page({
       this.showToast('请填写话题');
       return false;
     }
-    if (!formScript) {
+    const isCustomMixcut = isCustomMixcutProduction(this.data.productionType);
+    const validScenes = (this.data.scenes || []).filter((scene) => getText(scene.content) || (scene.materials || []).length);
+    const sceneMaterialCount = getSceneMaterialList(this.data.scenes).length;
+
+    if (!isCustomMixcut && !formScript) {
       this.showToast('请填写文案');
       return false;
     }
-    if (this.data.productionType === 'oral' && !this.data.selectedHumanId) {
+    if (needsHumanForProduction(this.data.productionType) && !this.data.selectedHumanId) {
       this.showToast('请选择形象');
       return false;
     }
@@ -3007,11 +3932,23 @@ Page({
       this.showToast('请上传封面图片');
       return false;
     }
-    if (!this.data.materials.length && !this.data.selectedMaterials.length) {
+    if (isCustomMixcut && !validScenes.length) {
+      this.showToast('请填写至少一个分镜字幕');
+      return false;
+    }
+    if (isCustomMixcut && validScenes.some((scene) => getText(scene.content).length < 3)) {
+      this.showToast('单个分镜字幕文本不能少于 3 个字符');
+      return false;
+    }
+    if (!isCustomMixcut && !this.data.materials.length && !this.data.selectedMaterials.length) {
       this.showToast('请上传至少一个素材');
       return false;
     }
-    if (!this.canUseMaterials(this.data.materials, this.data.selectedMaterials)) {
+    if (isCustomMixcut && !sceneMaterialCount) {
+      this.showToast('请为分镜选择至少一个素材');
+      return false;
+    }
+    if (!this.canUseMaterials(this.data.materials, this.data.selectedMaterials, this.data.scenes)) {
       return false;
     }
 
@@ -3033,25 +3970,35 @@ Page({
   async submitCreateRequest({ isDraft = false } = {}) {
     this.syncFormDraftsToData();
 
-    if (!this.validateForm({ isDraft }) || this.data.isSubmitting || this.data.isSavingDraft) return;
-
-    if (!isDraft) {
-      await this.requestMessageSubscribe();
+    if (this.data.isDraftContinuation && !getText(this.data.draftRecordId)) {
+      this.showToast('草稿记录 ID 缺失，请返回列表后重新进入');
+      return;
     }
+    if (!this.validateForm({ isDraft }) || this.data.isSubmitting || this.data.isSavingDraft) return;
 
     const loadingKey = isDraft ? 'isSavingDraft' : 'isSubmitting';
 
     this.setData({
       [loadingKey]: true,
     });
-    wx.showLoading({
-      title: isDraft ? '暂存中' : '提交中',
-    });
 
     try {
+      if (!isDraft) {
+        await this.requestMessageSubscribe();
+      }
+
+      wx.showLoading({
+        title: isDraft ? '暂存中' : '提交中',
+      });
+
       const uploadedCoverUrl = this.data.coverFile ? await this.ensureUploaded(this.data.coverFile, 'cover') : '';
       const coverUrl = getSubmitImageUrl(uploadedCoverUrl);
-      const uploadResult = await this.ensureLocalMaterialsUploaded(this.data.materials);
+      const productionType = normalizeProductionType(this.data.productionType, 'mix');
+      const productionConfig = getProductionConfig(productionType);
+      const isCustomMixcut = Boolean(productionConfig.customMixcut);
+      const uploadResult = isCustomMixcut
+        ? await this.ensureSceneMaterialsUploaded(this.data.scenes)
+        : await this.ensureLocalMaterialsUploaded(this.data.materials);
 
       if (uploadResult.failed.length) {
         throw new Error(
@@ -3059,36 +4006,57 @@ Page({
         );
       }
 
-      const selectedMaterials = this.data.selectedMaterials.map((material) => ({
-        type: material.type,
-        fileUrl: getSubmitMaterialUrl({
-          fileUrl: material.url,
-          type: material.type,
-        }),
-        soundSwitch: false,
-      }));
+      const selectedMaterials = isCustomMixcut
+        ? []
+        : this.data.selectedMaterials.map((material) => buildSubmitMaterial(material, material.url)).filter(Boolean);
       const materials = this.mergeSubmitMaterials(selectedMaterials.concat(uploadResult.materials));
 
       const payload = this.buildSubmitPayload({
         coverUrl,
         materials,
+        scenes: uploadResult.scenes || [],
         isDraft,
+        productionType,
       });
-      const response = await request(this.getCreateUrl(), 'POST', payload);
+      const createPaths = productionConfig.createPaths || [this.getCreateUrl()];
+      let response = null;
+      let lastError = null;
+
+      for (let index = 0; index < createPaths.length; index += 1) {
+        try {
+          // Pro endpoints are tried in order so fallback only runs when the primary route is unavailable.
+          // eslint-disable-next-line no-await-in-loop
+          response = await request(createPaths[index], 'POST', payload, {
+            timeout: CREATE_REQUEST_TIMEOUT,
+          });
+          lastError = null;
+          break;
+        } catch (err) {
+          lastError = err;
+          if (![404, 405].includes(Number(err && (err.statusCode || err.status)))) break;
+        }
+      }
+
+      if (lastError) throw lastError;
 
       if (isDraft) {
         const savedDraftId = getTaskRecordId(getDetailPayload(response)) || getTaskRecordId(getPayload(response));
 
-        if (savedDraftId) {
-          this.setData({
-            draftRecordId: savedDraftId,
-          });
-        }
+        if (!savedDraftId) throw new Error('暂存接口未返回草稿记录，请重试');
+
+        this.setData({
+          draftRecordId: savedDraftId,
+          isDraftContinuation: true,
+        });
         this.showToast('已暂存');
         return;
       }
 
-      this.showToast(this.data.isDirectCreate ? '视频任务已提交' : '混剪视频任务已提交');
+      const createdTaskId = getTaskRecordId(getDetailPayload(response)) || getTaskRecordId(getPayload(response));
+
+      if (!createdTaskId) throw new Error('创建接口未返回任务记录，请重试');
+
+      this.showToast(`${productionConfig.title}任务已提交`);
       if (this.data.isDirectCreate && getCurrentPages().length > 1) {
         setTimeout(() => {
           wx.navigateBack();
@@ -3106,7 +4074,13 @@ Page({
         reset: true,
       });
     } catch (err) {
-      this.showToast(err.message || (isDraft ? '暂存失败' : '提交失败'));
+      const message = getRequestErrorMessage(err, isDraft ? '暂存失败' : '提交失败');
+
+      if (!isDraft && isPointsInsufficientMessage(message)) {
+        this.showPointsPurchasePrompt(message);
+      } else {
+        this.showToast(message);
+      }
     } finally {
       wx.hideLoading();
       this.setData({
@@ -3116,9 +4090,30 @@ Page({
   },
 
   async requestMessageSubscribe() {
+    if (this.messageSubscribeRequested) return;
+
+    this.messageSubscribeRequested = true;
+    const productionConfig = getProductionConfig(this.data.productionType);
+
     await requestSubscribeMessageOnce({
-      type: this.data.productionType === 'oral' ? 'video' : 'mixVideo',
-      title: this.data.productionType === 'oral' ? '视频生成' : '混剪生成',
+      type: productionConfig.subscribeType,
+      title: productionConfig.subscribeTitle,
+    });
+  },
+
+  showPointsPurchasePrompt(message = '') {
+    wx.showModal({
+      title: '积分不足',
+      content: message || '当前积分不足，请先购买积分后再继续。',
+      confirmText: '购买积分',
+      cancelText: '稍后',
+      success: (res) => {
+        if (!res.confirm) return;
+
+        wx.navigateTo({
+          url: PLAN_PURCHASE_PATH,
+        });
+      },
     });
   },
 
@@ -3136,7 +4131,7 @@ Page({
     });
   },
 
-  buildSubmitPayload({ coverUrl, materials, isDraft = false }) {
+  buildSubmitPayload({ coverUrl, materials, scenes = [], isDraft = false, productionType = this.data.productionType }) {
     const { formTitle, formTopic, formScript } = this.getCurrentFormValues();
     const {
       selectedHumanId,
@@ -3151,49 +4146,57 @@ Page({
       selectedMusicUrl,
       draftRecordId,
     } = this.data;
-    const isOralProduction = this.data.productionType === 'oral';
+    const productionConfig = getProductionConfig(productionType);
+    const isCustomMixcut = Boolean(productionConfig.customMixcut);
+    const needsHuman = Boolean(productionConfig.requireHuman);
+    const sceneScript = (scenes || []).map((scene) => getText(scene.content)).filter(Boolean).join('\n\n');
+    const scriptContent = isCustomMixcut ? formScript || sceneScript : formScript;
     const speakerExtra = {
       speedRatio: getVoiceSpeedRatio({
         speedRatio: selectedVoiceSpeedRatio,
       }),
     };
+    const backgroundMusic = {
+      audioSwitch: Boolean(selectedMusicUrl),
+      audioUrl: selectedMusicUrl || '',
+      url: selectedMusicUrl || '',
+      volume: 1,
+    };
+    const packRules = {
+      headerSwitch: true,
+      materialSwitch: true,
+      subtitleSwitch: true,
+      keywordSwitch: true,
+      backgroundMusic,
+    };
+    const processRules = {
+      watermarkShow: true,
+      firstFrameCover: {
+        coverSwitch: true,
+        templateId: selectedCoverTemplateId,
+        imageUrl: coverUrl,
+      },
+    };
     const shanjianData = {
       styleId: selectedVideoTemplateId,
       speakerId: selectedVoiceId,
       speakerExtra,
-      content: formScript,
+      content: scriptContent,
       title: formTitle,
       topic: formTopic,
       tags: formTopic,
-      scene: this.getProductionScene(),
-      templateScene: this.getTemplateScene(),
+      scene: productionConfig.productionScene,
+      templateScene: productionConfig.templateScene,
       materials,
-      packRules: {
-        headerSwitch: true,
-        materialSwitch: true,
-        subtitleSwitch: true,
-        keywordSwitch: true,
-        backgroundMusic: {
-          audioSwitch: true,
-          audioUrl: selectedMusicUrl || '',
-          url: selectedMusicUrl || '',
-        },
-      },
-      processRules: {
-        watermarkShow: true,
-        firstFrameCover: {
-          coverSwitch: true,
-          templateId: selectedCoverTemplateId,
-          imageUrl: coverUrl,
-        },
-      },
+      packRules,
+      processRules,
     };
     const payload = {
       title: formTitle,
       topic: formTopic,
       tags: formTopic,
-      script: formScript,
-      content: formScript,
+      script: scriptContent,
+      content: scriptContent,
       cover: coverUrl,
       coverUrl,
       voiceId: selectedVoiceId,
@@ -3205,10 +4208,13 @@ Page({
       coverTemplateName: selectedCoverTemplateName,
       videoTemplateId: selectedVideoTemplateId,
       videoTemplateName: selectedVideoTemplateName,
-      scene: this.getProductionScene(),
-      templateScene: this.getTemplateScene(),
+      scene: productionConfig.productionScene,
+      templateScene: productionConfig.templateScene,
       materials,
+      isDraft: Boolean(isDraft),
       is_draft: Boolean(isDraft),
+      saveDraft: Boolean(isDraft),
+      draft: Boolean(isDraft),
       bgmusic: {
         url: selectedMusicUrl || '',
       },
@@ -3221,10 +4227,57 @@ Page({
 
     if (draftRecordId) {
       payload.id = draftRecordId;
+      payload.draftId = draftRecordId;
       payload.draft_id = draftRecordId;
     }
 
-    if (isOralProduction) {
+    if (isCustomMixcut) {
+      const structLayers = [
+        {
+          markCode: 'headerLayer',
+          show: true,
+          showMode: 'customize',
+          showTime: 2,
+          layer: {
+            transform: {
+              position: [0, 0, 0],
+            },
+          },
+        },
+      ];
+
+      Object.assign(shanjianData, {
+        endpoint: productionConfig.endpoint,
+        openapiPath: productionConfig.openapiPath,
+        shanjianEndpoint: productionConfig.openapiPath,
+        scenes,
+        processRules: {
+          ...processRules,
+          materialComposition: 'random',
+        },
+        structLayers,
+      });
+      Object.assign(payload, {
+        endpoint: productionConfig.endpoint,
+        openapiPath: productionConfig.openapiPath,
+        shanjianEndpoint: productionConfig.openapiPath,
+        productionType: productionConfig.key,
+        production_type: productionConfig.key,
+        scenes,
+        isDraft: Boolean(isDraft),
+        saveDraft: Boolean(isDraft),
+        draft: Boolean(isDraft),
+        bgMusic: {
+          url: selectedMusicUrl || '',
+        },
+        musicUrl: selectedMusicUrl || '',
+        packRules,
+        processRules: shanjianData.processRules,
+        structLayers,
+      });
+    }
+
+    if (needsHuman) {
       shanjianData.aiHumanId = selectedHumanId;
       shanjianData.virtualmanId = selectedHumanId;
       payload.aiHumanId = selectedHumanId;
@@ -3232,6 +4285,76 @@ Page({
       payload.virtualmanId = selectedHumanId;
       payload.virtualmanName = selectedHumanName;
     }
+
+    const payloadScenes = isCustomMixcut ? scenes : [];
+    const productionPayload = {
+      productionType: productionConfig.key,
+      production_type: productionConfig.key,
+      scene: productionConfig.productionScene,
+      templateScene: productionConfig.templateScene,
+      title: formTitle,
+      topic: formTopic,
+      tags: formTopic,
+      script: scriptContent,
+      content: scriptContent,
+      coverUrl,
+      cover: coverUrl,
+      human: needsHuman
+        ? {
+            id: selectedHumanId,
+            name: selectedHumanName,
+          }
+        : null,
+      voice: {
+        id: selectedVoiceId,
+        name: selectedVoiceName,
+        speedRatio: speakerExtra.speedRatio,
+      },
+      videoTemplate: {
+        id: selectedVideoTemplateId,
+        name: selectedVideoTemplateName,
+      },
+      coverTemplate: {
+        id: selectedCoverTemplateId,
+        name: selectedCoverTemplateName,
+      },
+      bgmusic: {
+        url: selectedMusicUrl || '',
+      },
+      materials,
+      selectedMaterials: materials,
+      selected_materials: materials,
+      scenes: payloadScenes,
+      sceneList: payloadScenes,
+      scene_list: payloadScenes,
+      packRules,
+      processRules: shanjianData.processRules || processRules,
+      structLayers: shanjianData.structLayers || [],
+      isDraft: Boolean(isDraft),
+      is_draft: Boolean(isDraft),
+      draftRecordId,
+    };
+
+    Object.assign(shanjianData, {
+      productionPayload,
+      production_payload: productionPayload,
+      draftPayload: productionPayload,
+      draft_payload: productionPayload,
+      sceneList: payloadScenes,
+      scene_list: payloadScenes,
+    });
+    Object.assign(payload, {
+      productionPayload,
+      production_payload: productionPayload,
+      draftPayload: productionPayload,
+      draft_payload: productionPayload,
+      payloadJson: productionPayload,
+      payload_json: productionPayload,
+      materialsJson: materials,
+      materials_json: materials,
+      sceneList: payloadScenes,
+      scene_list: payloadScenes,
+    });
 
     return payload;
   },
@@ -3265,14 +4388,9 @@ Page({
 
             const fileUrl = await this.ensureUploaded(material, 'material');
 
-            uploadedMaterials.push({
-              type: material.type,
-              fileUrl: getSubmitMaterialUrl({
-                fileUrl,
-                type: material.type,
-              }),
-              soundSwitch: false,
-            });
+            const submitMaterial = buildSubmitMaterial(material, fileUrl);
+
+            if (submitMaterial) uploadedMaterials.push(submitMaterial);
           } catch (err) {
             const message = err.message || '素材上传失败';
 
@@ -3290,6 +4408,73 @@ Page({
       materials: uploadedMaterials,
       failed,
       successCount: uploadedMaterials.length,
+    };
+  },
+
+  async ensureSceneMaterialsUploaded(scenes = []) {
+    const failed = [];
+    let successCount = 0;
+    let uploadIndex = 0;
+    const uploadTotal = getSceneMaterialList(scenes).filter((material) => material.path && !material.url).length;
+    const submitScenes = [];
+
+    for (let sceneIndex = 0; sceneIndex < scenes.length; sceneIndex += 1) {
+      const scene = scenes[sceneIndex] || {};
+      const sceneMaterials = [];
+      const materials = scene.materials || [];
+
+      for (let materialIndex = 0; materialIndex < materials.length; materialIndex += 1) {
+        const material = materials[materialIndex];
+
+        try {
+          const isLocal = Boolean(material.path && !material.url);
+
+          if (isLocal) {
+            uploadIndex += 1;
+            wx.showLoading({
+              title: `上传素材 ${uploadIndex}/${uploadTotal}`,
+            });
+          }
+
+          // Keep uploads sequential to preserve retry state and progress messages on constrained Mini Program runtimes.
+          // eslint-disable-next-line no-await-in-loop
+          const fileUrl = isLocal ? await this.ensureUploaded(material, 'material') : material.url || material.mediaUrl;
+          const submitMaterial = buildSubmitMaterial(material, fileUrl);
+
+          if (submitMaterial.fileUrl) {
+            sceneMaterials.push(submitMaterial);
+            if (isLocal) successCount += 1;
+          }
+        } catch (err) {
+          const message = err.message || '素材上传失败';
+
+          failed.push({
+            id: material.id,
+            message,
+          });
+          this.cacheMaterialUploadError(material.id, message);
+        }
+      }
+
+      const sceneContent = getText(scene.content);
+
+      submitScenes.push({
+        captions: {
+          content: sceneContent,
+          text: sceneContent,
+        },
+        content: sceneContent,
+        text: sceneContent,
+        script: sceneContent,
+        materials: this.mergeSubmitMaterials(sceneMaterials),
+      });
+    }
+
+    return {
+      scenes: submitScenes,
+      materials: this.mergeSubmitMaterials(submitScenes.reduce((items, scene) => items.concat(scene.materials || []), [])),
+      failed,
+      successCount,
     };
   },
 
@@ -3313,10 +4498,39 @@ Page({
     this.cacheMaterialUploadedUrl(file && file.id, url);
   },
 
+  updateSceneMaterial(id, patch = {}) {
+    const materialId = getText(id);
+
+    if (!materialId) return false;
+
+    let changed = false;
+    const scenes = (this.data.scenes || []).map((scene) => ({
+      ...scene,
+      materials: (scene.materials || []).map((material) => {
+        if (material.id !== materialId) return material;
+        changed = true;
+        return {
+          ...material,
+          ...patch,
+        };
+      }),
+    }));
+
+    if (changed) {
+      this.setData({
+        scenes,
+      });
+    }
+
+    return changed;
+  },
+
   cacheMaterialUploadedUrl(id, url) {
     const materialId = getText(id);
 
     if (!materialId) return;
+
+    if (this.updateSceneMaterial(materialId, { url, uploadStatus: 'success', uploadError: '' })) return;
 
     const materials = this.data.materials.map((material) =>
       material.id === materialId
@@ -3338,6 +4552,8 @@ Page({
     const materialId = getText(id);
 
     if (!materialId) return;
+
+    if (this.updateSceneMaterial(materialId, { uploadStatus: 'failed', uploadError: message })) return;
 
     const materials = this.data.materials.map((material) =>
       material.id === materialId

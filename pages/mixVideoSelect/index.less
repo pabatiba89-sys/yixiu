@@ -24,6 +24,33 @@
     line-height: 36rpx;
   }
 
+  &__source-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10rpx;
+    margin-bottom: 28rpx;
+    padding: 8rpx;
+    border: 1rpx solid rgba(0, 168, 132, 0.14);
+    border-radius: 24rpx;
+    background: rgba(238, 243, 241, 0.92);
+  }
+
+  &__source-tab {
+    padding: 20rpx 8rpx;
+    border-radius: 18rpx;
+    color: @gy3;
+    font-size: 24rpx;
+    font-weight: 650;
+    line-height: 34rpx;
+    text-align: center;
+  }
+
+  &__source-tab.is-active {
+    background: #fff;
+    color: @brand7-active;
+    box-shadow: 0 6rpx 18rpx rgba(7, 42, 48, 0.06);
+  }
+
   &__voice-list {
     display: flex;
     flex-direction: column;
@@ -95,7 +122,7 @@
   &__grid--material {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14rpx;
-    padding-bottom: 128rpx;
+    padding-bottom: 184rpx;
   }
 
   &__grid--material &__card {
@@ -234,5 +261,15 @@
     background: rgba(255, 255, 255, 0.96);
     box-shadow: 0 -10rpx 28rpx rgba(7, 42, 48, 0.08);
     box-sizing: border-box;
+  }
+
+  &__footer-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10rpx;
+    color: @gy3;
+    font-size: 21rpx;
+    line-height: 30rpx;
   }
 }

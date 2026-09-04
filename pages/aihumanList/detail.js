@@ -8,6 +8,7 @@ const VIDEO_TEAM_LIST_URL = '/api/video/production/teams';
 const VIDEO_AUTOPUBLISH_URL = '/api/team-notion/publish-video';
 const PUBLISH_ACCOUNT_URL = '/api/team-notion/publish-account';
 const PRODUCTION_PREFILL_STORAGE_KEY = 'mix_video_production_prefill_draft';
+const SMART_PACKAGING_SOURCE_STORAGE_KEY = 'smart_video_packaging_source';
 const WRITE_PHOTOS_ALBUM_SCOPE = 'scope.writePhotosAlbum';
 const DOWNLOAD_TIMEOUT = 180000;
 const DEFAULT_PUBLISH_DELAY_MINUTES = 5;
@@ -174,6 +175,8 @@ const getVideoStatusTheme = (status) => {
 
 const isVideoGeneratedStatus = (status = '') => normalizeTaskStatus(status) === TASK_STATUS_SUCCEEDED;
 const isVideoFailedStatus = (status = '') => normalizeTaskStatus(status) === TASK_STATUS_FAILED;
+const isVideoPackageableStatus = (status = '') =>
+  [TASK_STATUS_SUCCEEDED, TASK_STATUS_PUBLISHED].indexOf(normalizeTaskStatus(status)) > -1;
 
 const getUserData = (data = {}) => data.user || data.user_info || data.userInfo || data.profile || data;
 
@@ -532,7 +535,12 @@ const mapVideoItem = (item = {}) => {
   const videoUrl = getTaskVideoUrl(video);
   const canPublish = isVideoGeneratedStatus(status);
   const canAssignTeam = canPublish && Boolean(videoUrl) && Boolean(publishId);
+  const canSmartPackage = isVideoPackageableStatus(status) && Boolean(videoUrl);
   const canRemake = isVideoFailedStatus(status);
+  const taskType = pickText(video.taskType, video.task_type, video.scene)
+    .replace(/[-\s]/g, '_')
+    .toLowerCase();
+  const isSmartPackaging = taskType === 'realman_broadcast' || taskType === 'realman';
 
   return {
     id: publishId || getText(taskId) || 'video-detail',
@@ -544,7 +552,10 @@ const mapVideoItem = (item = {}) => {
     failureReason: canRemake ? getFailureReason(video) || '暂无失败原因' : '',
     canPublish,
     canAssignTeam,
+    canSmartPackage,
     canRemake,
+    isSmartPackaging,
+    typeName: isSmartPackaging ? '智能包装' : '口播视频',
     taskId,
     topic,
     script,
@@ -795,6 +806,29 @@ Page({
     wx.setStorageSync(PRODUCTION_PREFILL_STORAGE_KEY, buildVideoRemakeDraft(item));
     wx.navigateTo({
       url: '/pages/mixVideoProduction/index?mode=create&source=videoManager&prefill=1&remake=1',
+    });
+  },
+
+  openSmartPackaging() {
+    const item = this.data.detailItem || {};
+
+    if (!item.canSmartPackage || !item.videoUrl) {
+      this.showToast('视频生成后可进行智能包装');
+      return;
+    }
+
+    wx.setStorageSync(SMART_PACKAGING_SOURCE_STORAGE_KEY, {
+      id: item.publishId || item.id,
+      taskId: item.taskId,
+      title: item.title,
+      topic: item.topic,
+      script: item.script,
+      videoUrl: item.videoUrl,
+      coverUrl: item.coverUrl,
+      createdAt: Date.now(),
+    });
+    wx.navigateTo({
+      url: '/pages/aihumanList/smartPackaging',
     });
   },
 

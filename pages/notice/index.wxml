@@ -1,0 +1,58 @@
+<t-navbar title="消息通知" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="notice-page">
+  <view class="notice-page__toolbar">
+    <view class="notice-page__unread">
+      <text>未读</text>
+      <text class="notice-page__unread-count">{{unreadCount}}</text>
+    </view>
+    <view wx:if="{{unreadCount > 0}}" class="notice-page__read-all" bind:tap="markAllRead">全部已读</view>
+  </view>
+
+  <scroll-view class="notice-page__tabs" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="notice-page__tab-list">
+      <view
+        wx:for="{{categories}}"
+        wx:key="value"
+        class="notice-page__tab {{activeCategory === item.value ? 'notice-page__tab--active' : ''}}"
+        data-category="{{item.value}}"
+        bind:tap="switchCategory"
+      >
+        {{item.label}}
+        <text wx:if="{{item.value === 'creation' && unreadCount > 0}}" class="notice-page__tab-badge">{{unreadCount}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view class="notice-page__list">
+    <view
+      wx:for="{{notices}}"
+      wx:key="id"
+      class="notice-page__card"
+      hover-class="notice-page__card--hover"
+      data-id="{{item.id}}"
+      bind:tap="openNotice"
+    >
+      <view class="notice-page__icon" style="--notice-color: {{item.color}}">
+        <t-icon name="{{item.icon}}" size="34rpx" color="{{item.color}}" />
+      </view>
+      <view class="notice-page__body">
+        <view class="notice-page__head">
+          <view class="notice-page__title">{{item.title}}</view>
+          <view class="notice-page__tag">{{item.categoryLabel}}</view>
+        </view>
+        <view class="notice-page__summary">{{item.summary}}</view>
+        <view class="notice-page__meta">
+          <text>{{item.time}}</text>
+          <text wx:if="{{item.article}}">文章</text>
+          <text wx:if="{{item.source === 'notification'}}">{{item.isRead ? '已读' : '未读'}}</text>
+        </view>
+      </view>
+      <view wx:if="{{item.source === 'notification' && !item.isRead}}" class="notice-page__dot" />
+      <t-icon name="chevron-right" size="30rpx" color="#8da1a4" />
+    </view>
+
+    <view wx:if="{{loading}}" class="notice-page__empty">加载中</view>
+    <view wx:elif="{{!notices.length}}" class="notice-page__empty">暂无消息</view>
+  </view>
+</view>

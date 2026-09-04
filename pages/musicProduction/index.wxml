@@ -3,8 +3,8 @@
 <view class="music-production">
   <view class="music-production__topbar">
     <view class="music-production__credit">
-      <t-icon name="music" size="28rpx" color="#ffffff" />
-      <text>{{musicRemaining === null ? '...' : musicRemaining}}</text>
+      <t-icon name="discount" size="28rpx" color="#ffffff" />
+      <text>{{pointsBalance === null ? '...' : pointsBalance}} 积分</text>
     </view>
     <view class="music-production__ai-lyrics" bind:tap="goToAiLyrics">
       <t-icon name="edit-1" size="28rpx" color="#ffffff" />

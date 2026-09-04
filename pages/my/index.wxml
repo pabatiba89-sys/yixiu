@@ -48,29 +48,56 @@
     <view class="my-usage" hover-class="my-usage--hover" bindtap="openPlanPurchase">
       <view class="my-usage__head">
         <view>
-          <view class="my-usage__title">套餐用量</view>
-          <view class="my-usage__desc">查看剩余额度，按需补充制作次数</view>
+          <view class="my-usage__title">积分账户</view>
         </view>
-        <view class="my-usage__action">购买套餐</view>
+        <view class="my-usage__action">购买积分</view>
       </view>
-      <view class="my-usage__grid">
-        <view wx:for="{{personalInfo.planItems}}" wx:for-item="planItem" wx:key="type" class="my-usage__item">
-          <view class="my-usage__item-head">
-            <view class="my-usage__icon">
-              <t-icon name="{{planItem.icon}}" size="34rpx" color="#00a884" />
-            </view>
-            <view class="my-usage__name">{{planItem.name}}</view>
+      <view class="my-usage__balance">
+        <view class="my-usage__balance-label">当前可用积分</view>
+        <view class="my-usage__balance-value">
+          <text>{{personalInfo.pointsText}}</text>
+          <text>积分</text>
+        </view>
+      </view>
+      <view class="my-usage__estimate">
+        <view class="my-usage__estimate-icon">
+          <t-icon name="video" size="32rpx" color="#ffffff" />
+        </view>
+        <view class="my-usage__estimate-copy">
+          <view class="my-usage__estimate-title">
+            约可制作 <text>{{personalInfo.videoEstimate}}</text> 条 30 秒视频
           </view>
-          <view class="my-usage__numbers">
-            <view class="my-usage__number">
-              <text>{{planItem.remaining}}</text>
-              <text>剩余</text>
-            </view>
-            <view class="my-usage__number">
-              <text>{{planItem.total}}</text>
-              <text>总数</text>
-            </view>
+
+        </view>
+      </view>
+      <view class="my-usage__rules">
+        <view class="my-usage__rules-title">常用消耗规则</view>
+        <view class="my-usage__rules-row">
+         <text>封面 2</text>
+          <text>音乐 10</text>
+          <text>视频 1/秒</text>
+        </view>
+        <view class="my-usage__rules-row">
+          <text>数字人 500</text>
+          <text>图片数字人 200</text>
+          <text>声音 500</text>
+
+        </view>
+      </view>
+      <view class="my-usage__links">
+        <view class="my-usage__link" hover-class="my-usage__link--hover" catch:tap="openPointsRecords">
+          <view class="my-usage__link-main">
+            <t-icon name="chart" size="30rpx" color="#00a884" />
+            <text>积分明细</text>
           </view>
+          <t-icon name="chevron-right" size="28rpx" color="#789093" />
+        </view>
+        <view class="my-usage__link" hover-class="my-usage__link--hover" catch:tap="openOrderHistory">
+          <view class="my-usage__link-main">
+            <t-icon name="file-paste" size="30rpx" color="#2477c9" />
+            <text>订单记录</text>
+          </view>
+          <t-icon name="chevron-right" size="28rpx" color="#789093" />
         </view>
       </view>
     </view>

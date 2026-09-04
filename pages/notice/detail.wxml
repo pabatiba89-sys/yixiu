@@ -1,0 +1,33 @@
+<t-navbar title="消息详情" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="notice-detail" wx:if="{{notice}}">
+  <view class="notice-detail__article">
+    <view class="notice-detail__top">
+      <view class="notice-detail__icon" style="--notice-color: {{notice.color}}">
+        <t-icon name="{{notice.icon}}" size="38rpx" color="{{notice.color}}" />
+      </view>
+      <view class="notice-detail__category">{{notice.categoryLabel}}</view>
+    </view>
+    <view class="notice-detail__title">{{notice.title}}</view>
+    <view class="notice-detail__time">{{notice.time}}</view>
+    <image wx:if="{{notice.coverUrl}}" class="notice-detail__cover" src="{{notice.coverUrl}}" mode="aspectFill" />
+    <view class="notice-detail__summary">{{notice.summary}}</view>
+    <view class="notice-detail__content">{{notice.content}}</view>
+    <view wx:if="{{notice.source === 'notification'}}" class="notice-detail__task-meta">
+      <view wx:if="{{notice.status}}">状态：{{notice.status}}</view>
+      <view wx:if="{{notice.taskId}}">任务：{{notice.taskId}}</view>
+      <view wx:if="{{notice.taskType}}">类型：{{notice.taskType}}</view>
+    </view>
+    <view wx:if="{{notice.source === 'notification'}}" class="notice-detail__target-button" bind:tap="openTarget">
+      查看结果
+    </view>
+    <view wx:if="{{notice.articleUrl}}" class="notice-detail__article-link" bind:tap="copyArticleUrl">
+      <text>复制原文链接</text>
+      <t-icon name="link" size="28rpx" color="#00a884" />
+    </view>
+  </view>
+</view>
+
+<view class="notice-detail notice-detail--empty" wx:else>
+  <view class="notice-detail__empty">消息不存在</view>
+</view>

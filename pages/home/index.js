@@ -1,22 +1,19 @@
-import request from '~/api/request';
+import { getFallbackHomeNoticeData, getHomeNoticeData, setSelectedNotice } from '~/utils/noticeCenter';
 import { isLoggedIn, openLoginPage } from '~/utils/auth';
 
 const HOME_SHARE_IMAGE = '/static/home/swiper0.png';
-const USER_INFO_URL = '/api/user/info';
-const BIND_PHONE_URL = '/api/user/bind_phone_by_code';
-const TRIAL_CONTACT_STORAGE_KEY = 'pending_trial_benefit_contact';
-const TRIAL_CONTACT_PATH = '/pages/home/index?trialApply=1';
-const TRIAL_CONTACT_TITLE = '体验权益申请｜1个数字人、1个声音、3条视频';
-const TRIAL_CONTACT_SESSION = 'trial_benefit_apply|digital_human=1|voice=1|video=3';
 const HOT_TRACKING_ENTRY_VIEW_KEY = 'home_hot_tracking_entry_view';
-const PHONE_REFRESH_RETRY_DELAYS = [0, 500, 1200];
+const HOME_NOTICE_POPUP_STORAGE_KEY = 'home_notice_popup_read_id';
 
 const NAVIGATION = {
   hotTracking: '/pages/hotTracking/index',
   message: '/pages/message/index',
+  notice: '/pages/notice/index',
+  noticeDetail: '/pages/notice/detail',
   aihumanCreate: '/pages/aihumanCreate/index',
   digitalHuman: '/pages/digitalHuman/index',
   imageGeneration: '/pages/imageGeneration/index',
+  aiVideo: '/pages/aiVideo/index',
   musicGenerated: '/pages/musicGenerated/index',
   videoManager: '/pages/aihumanList/index?type=video',
   humanManager: '/pages/aihumanList/index?type=human',
@@ -35,189 +32,14 @@ const getText = (value) => {
   return `${value}`.trim();
 };
 
-const wait = (duration = 0) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, duration);
-  });
-
-const wxLogin = () =>
-  new Promise((resolve, reject) => {
-    wx.login({
-      success: ({ code }) => {
-        if (code) {
-          resolve(code);
-        } else {
-          reject(new Error('登录凭证获取失败'));
-        }
-      },
-      fail: reject,
-    });
-  });
-
-const getMiniProgramInfo = () => {
-  try {
-    const accountInfo = wx.getAccountInfoSync ? wx.getAccountInfoSync() : {};
-
-    return accountInfo.miniProgram || {};
-  } catch (err) {
-    return {};
-  }
-};
-
-const getPayload = (response = {}) => {
-  let payload = response.data || response;
-  let depth = 0;
-
-  while (payload && !Array.isArray(payload) && payload.data && typeof payload.data === 'object' && depth < 5) {
-    payload = payload.data;
-    depth += 1;
-  }
-
-  return payload || {};
-};
-
-const isPlainObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
-const getUserData = (data = {}) => data.user || data.user_info || data.userInfo || data.profile || data;
-const getPhoneInfoData = (data = {}) =>
-  data.phone_info || data.phoneInfo || data.phone_data || data.phoneData || data.phone_number_info || {};
-
-const getPhoneNumber = (data = {}) => {
-  const user = getUserData(data);
-  const phoneInfo = getPhoneInfoData(data);
-  const userPhoneInfo = getPhoneInfoData(user);
-
-  return (
-    getText(
-      data.phoneNumber ||
-        data.phone_number ||
-        data.mobile ||
-        data.phone ||
-        data.purePhoneNumber ||
-        data.pure_phone_number ||
-        phoneInfo.phoneNumber ||
-        phoneInfo.phone_number ||
-        phoneInfo.mobile ||
-        phoneInfo.phone ||
-        phoneInfo.purePhoneNumber ||
-        phoneInfo.pure_phone_number,
-    ) ||
-    getText(
-      user.phoneNumber ||
-        user.phone_number ||
-        user.mobile ||
-        user.phone ||
-        user.purePhoneNumber ||
-        user.pure_phone_number ||
-        userPhoneInfo.phoneNumber ||
-        userPhoneInfo.phone_number ||
-        userPhoneInfo.mobile ||
-        userPhoneInfo.phone ||
-        userPhoneInfo.purePhoneNumber ||
-        userPhoneInfo.pure_phone_number,
-    )
-  );
-};
-
-const isPhoneAuthSuccess = (detail = {}) => {
-  const errMsg = getText(detail.errMsg).toLowerCase();
-
-  return errMsg.indexOf('ok') > -1 && Boolean(detail.code || detail.encryptedData || detail.cloudID);
-};
-
-const buildPhoneBindPayload = (detail = {}, options = {}) => {
-  const miniProgram = getMiniProgramInfo();
-  const phoneCode = getText(detail.code);
-  const loginCode = getText(options.loginCode);
-  const encryptedData = getText(detail.encryptedData);
-  const iv = getText(detail.iv);
-  const cloudID = getText(detail.cloudID);
-
-  return {
-    code: phoneCode,
-    phone_code: phoneCode,
-    phoneCode,
-    encryptedData,
-    encrypted_data: encryptedData,
-    iv,
-    cloudID,
-    cloud_id: cloudID,
-    login_code: loginCode,
-    loginCode,
-    js_code: loginCode,
-    wx_login_code: loginCode,
-    appid: getText(miniProgram.appId),
-    app_id: getText(miniProgram.appId),
-    env_version: getText(miniProgram.envVersion),
-    envVersion: getText(miniProgram.envVersion),
-  };
-};
-
-const getErrorMessage = (err, fallback) => {
-  const response = err || {};
-  const responseData = response.data || response;
-  const payload = getPayload(response);
-  const messages = [
-    payload.message,
-    payload.msg,
-    payload.error,
-    payload.detail,
-    responseData.message,
-    responseData.msg,
-    responseData.error,
-    responseData.detail,
-    response.message,
-    response.errMsg,
-  ];
-  const message = messages.map(getText).find((item) => item && !/^request:ok$/i.test(item));
-
-  return message || fallback;
-};
-
-const getPhoneBindResult = (response = {}) => {
-  const responseData = response.data || response;
-  const payload = getPayload(response);
-  const phone = getPhoneNumber(payload) || getPhoneNumber(responseData);
-
-  return {
-    bound: Boolean(phone),
-    phone,
-    payload,
-  };
-};
-
-const updateStoredPhoneInfo = (info = {}, phone = '') => {
-  const localInfo = wx.getStorageSync('user_info') || {};
-  const user = getUserData(info);
-  const localUser = getUserData(localInfo);
-  const nextPhone = getText(phone);
-  const userInfo = {
-    ...localInfo,
-    ...(isPlainObject(info) ? info : {}),
-    phone: nextPhone,
-    phone_number: nextPhone,
-    phone_authorized: Boolean(nextPhone),
-    phone_bound: Boolean(nextPhone),
-    user: {
-      ...(isPlainObject(localUser) ? localUser : {}),
-      ...(isPlainObject(user) ? user : {}),
-      phone: nextPhone,
-      phone_number: nextPhone,
-    },
-  };
-
-  wx.setStorageSync('user_info', userInfo);
-  return userInfo;
-};
-
 Page({
   data: {
     isLoggedIn: false,
-    isPhoneAuthorized: false,
-    isBindingTrialPhone: false,
-    trialContactOpenType: '',
-    trialPrimaryText: '立即申请',
-    showTrialContactSheet: false,
-    showTrialPhoneSheet: false,
+    trialPrimaryText: '登录领取',
+    noticeCarousel: [],
+    noticePopup: null,
+    showNoticePopup: false,
+    noticeCenterUrl: NAVIGATION.notice,
     heroStats: [
       { value: '不拍', label: '不用搭景出镜', url: NAVIGATION.hotTracking },
       { value: '不剪', label: '模板自动成片', url: NAVIGATION.hotTracking },
@@ -236,22 +58,21 @@ Page({
     hotTrackingUrl: NAVIGATION.hotTracking,
     trialBenefits: [
       {
-        title: '1个数字人',
-        image: '/static/home/trial-human.jpg',
-      },
-      {
-        title: '1个声音',
+        title: '10 首音乐',
+        desc: 'AI 音乐创作',
         image: '/static/home/trial-voice.jpg',
       },
       {
-        title: '3条 AI 视频',
+        title: '3 条视频',
+        desc: '每条 30 秒',
         image: '/static/home/trial-video.jpg',
       },
+      {
+        title: '50 张图片',
+        desc: 'AI 图片创作',
+        image: '/static/home/ai-assets/ai-image.png',
+      },
     ],
-    trialContactTitle: TRIAL_CONTACT_TITLE,
-    trialContactPath: TRIAL_CONTACT_PATH,
-    trialContactImage: HOME_SHARE_IMAGE,
-    trialContactSession: TRIAL_CONTACT_SESSION,
     brandStories: [
       {
         title: '通勤路上，抓住热点',
@@ -295,12 +116,12 @@ Page({
         url: NAVIGATION.voiceManager,
       },
       {
-        title: 'AI视频',
+        title: 'AI 视频',
         label: 'Video',
-        desc: '已生成视频记录',
+        desc: '多模型视频生成',
         image: '/static/home/ai-assets/ai-video.png',
         color: '#d99119',
-        url: NAVIGATION.videoManager,
+        url: NAVIGATION.aiVideo,
       },
       {
         title: 'AI 音乐',
@@ -355,26 +176,18 @@ Page({
     ],
     managementActions: [
       { title: '我的视频', desc: '查看生成记录与保存成片', icon: 'video', url: NAVIGATION.videoManager },
-      { title: '套餐权益', desc: '查看剩余额度并购买套餐', icon: 'discount', url: NAVIGATION.planPurchase },
+      { title: '积分中心', desc: '查看积分余额并购买积分', icon: 'discount', url: NAVIGATION.planPurchase },
     ],
   },
 
-  onLoad(options = {}) {
-    if (getText(options.trialApply) === '1') {
-      wx.setStorageSync(TRIAL_CONTACT_STORAGE_KEY, true);
-    }
+  onLoad() {
     this.showShareMenu();
+    this.loadHomeNotices();
     this.syncLoginState();
   },
 
   onShow() {
-    const { loggedIn } = this.syncTrialState();
-
-    if (!loggedIn) return;
-
-    this.refreshPhoneAuthorization()
-      .then((phoneAuthorized) => this.resumePendingTrialApply(phoneAuthorized))
-      .catch(() => this.resumePendingTrialApply(this.data.isPhoneAuthorized));
+    this.syncLoginState();
   },
 
   showShareMenu() {
@@ -403,179 +216,77 @@ Page({
     wx.navigateTo({ url });
   },
 
-  syncLoginState() {
-    return this.syncTrialState().loggedIn;
+  async loadHomeNotices() {
+    let noticeData = getFallbackHomeNoticeData();
+
+    try {
+      noticeData = await getHomeNoticeData();
+    } catch (err) {
+      noticeData = getFallbackHomeNoticeData();
+    }
+
+    const { carousel, popup } = noticeData;
+    const readPopupId = getText(wx.getStorageSync(HOME_NOTICE_POPUP_STORAGE_KEY));
+
+    this.setData({
+      noticeCarousel: carousel,
+      noticePopup: popup,
+      showNoticePopup: Boolean(popup && popup.id !== readPopupId),
+    });
   },
 
-  syncTrialState() {
-    const loggedIn = isLoggedIn();
-    const phoneAuthorized = loggedIn && Boolean(getPhoneNumber(wx.getStorageSync('user_info') || {}));
-    let trialOpenType = '';
+  openNoticeCenter() {
+    wx.navigateTo({
+      url: NAVIGATION.notice,
+    });
+  },
 
-    if (loggedIn) {
-      trialOpenType = phoneAuthorized ? 'contact' : 'getPhoneNumber';
+  openNoticeDetail(e) {
+    const id = getText((e.currentTarget.dataset || {}).id);
+    const notice = this.data.noticeCarousel.concat(this.data.noticePopup || []).filter(Boolean).find((item) => item.id === id);
+
+    if (!id) return;
+
+    setSelectedNotice(notice);
+    this.closeNoticePopup();
+    wx.navigateTo({
+      url: `${NAVIGATION.noticeDetail}?id=${id}`,
+    });
+  },
+
+  closeNoticePopup() {
+    const popup = this.data.noticePopup || {};
+
+    if (popup.id) {
+      wx.setStorageSync(HOME_NOTICE_POPUP_STORAGE_KEY, popup.id);
     }
+
+    this.setData({
+      showNoticePopup: false,
+    });
+  },
+
+  syncLoginState() {
+    const loggedIn = isLoggedIn();
 
     this.setData({
       isLoggedIn: loggedIn,
-      isPhoneAuthorized: phoneAuthorized,
-      trialContactOpenType: trialOpenType,
-      trialPrimaryText:  '立即申请' ,
+      trialPrimaryText: loggedIn ? '查看积分' : '登录领取',
     });
 
-    return {
-      loggedIn,
-      phoneAuthorized,
-    };
+    return loggedIn;
   },
 
   handleTrialApplyTap() {
-    const { loggedIn, phoneAuthorized } = this.syncTrialState();
-
-    if (loggedIn && phoneAuthorized) return;
-    if (loggedIn) return;
-
-    wx.showModal({
-      title: '需要登录',
-      content: '免费体验需要先登录并完成手机号授权。',
-      confirmText: '去登录',
-      cancelText: '暂不申请',
-      confirmColor: '#00a884',
-      success: (res) => {
-        if (!res.confirm) return;
-
-        wx.setStorageSync(TRIAL_CONTACT_STORAGE_KEY, true);
-        openLoginPage({
-          redirectUrl: TRIAL_CONTACT_PATH,
-        });
-      },
-    });
-  },
-
-  resumePendingTrialApply(phoneAuthorized) {
-    if (!wx.getStorageSync(TRIAL_CONTACT_STORAGE_KEY)) return;
-
-    wx.removeStorageSync(TRIAL_CONTACT_STORAGE_KEY);
-    this.setData({
-      showTrialPhoneSheet: !phoneAuthorized,
-      showTrialContactSheet: Boolean(phoneAuthorized),
-    });
-  },
-
-  async refreshPhoneAuthorization() {
-    const { loggedIn, phoneAuthorized } = this.syncTrialState();
-
-    if (!loggedIn) return false;
-    if (phoneAuthorized) return true;
-
-    const info = await request(USER_INFO_URL).then((res) => getPayload(res) || {});
-    const phone = getPhoneNumber(info);
-
-    updateStoredPhoneInfo(info, phone);
-    this.setData({
-      isPhoneAuthorized: Boolean(phone),
-      trialContactOpenType: phone ? 'contact' : 'getPhoneNumber',
-      trialPrimaryText: phone ? '立即申请' : '授权手机号',
-    });
-
-    return Boolean(phone);
-  },
-
-  refreshPhoneBindResult(index = 0, lastResult = null, lastError = null) {
-    const delay = PHONE_REFRESH_RETRY_DELAYS[index] || 0;
-    const isLastRetry = index >= PHONE_REFRESH_RETRY_DELAYS.length - 1;
-
-    return wait(delay)
-      .then(() => request(USER_INFO_URL, 'GET').then((response) => getPayload(response) || {}))
-      .then((userInfo) => {
-        const result = getPhoneBindResult(userInfo);
-
-        if (result.bound || isLastRetry) return result;
-        return this.refreshPhoneBindResult(index + 1, result, lastError);
-      })
-      .catch((err) => {
-        if (isLastRetry) {
-          if (lastResult) return lastResult;
-          throw lastError || err || new Error('手机号授权未生效，请重新授权');
-        }
-
-        return this.refreshPhoneBindResult(index + 1, lastResult, err);
+    if (this.syncLoginState()) {
+      wx.navigateTo({
+        url: NAVIGATION.planPurchase,
       });
-  },
-
-  async bindTrialPhone(detail) {
-    const loginCode = await wxLogin().catch(() => '');
-    const res = await request(BIND_PHONE_URL, 'POST', buildPhoneBindPayload(detail, { loginCode }));
-    let result = getPhoneBindResult(res);
-
-    if (!result.bound) {
-      result = await this.refreshPhoneBindResult();
-    }
-    if (!result.bound) {
-      throw new Error('手机号授权未生效，请重新授权');
-    }
-
-    updateStoredPhoneInfo(result.payload, result.phone);
-    return result;
-  },
-
-  async onTrialGetPhoneNumber(e) {
-    const detail = e.detail || {};
-
-    if (!isLoggedIn()) {
-      this.handleTrialApplyTap();
       return;
     }
-    if (!isPhoneAuthSuccess(detail)) {
-      this.showToast(getErrorMessage(detail, '请先完成手机号授权'));
-      return;
-    }
-    if (this.data.isBindingTrialPhone) return;
 
-    this.setData({
-      isBindingTrialPhone: true,
-      trialContactOpenType: '',
-    });
-
-    try {
-      await this.bindTrialPhone(detail);
-      this.setData({
-        isPhoneAuthorized: true,
-        trialContactOpenType: 'contact',
-        trialPrimaryText: '立即申请',
-        showTrialPhoneSheet: false,
-        showTrialContactSheet: true,
-      });
-      this.showToast('手机号授权成功');
-    } catch (err) {
-      this.showToast(getErrorMessage(err, '手机号授权失败'));
-      this.syncTrialState();
-    } finally {
-      this.setData({
-        isBindingTrialPhone: false,
-      });
-    }
-  },
-
-  onTrialContact() {
-    wx.removeStorageSync(TRIAL_CONTACT_STORAGE_KEY);
-    this.setData({
-      showTrialContactSheet: false,
-      showTrialPhoneSheet: false,
-    });
-  },
-
-  closeTrialContactSheet() {
-    this.setData({
-      showTrialContactSheet: false,
-      showTrialPhoneSheet: false,
-    });
-  },
-
-  showToast(title) {
-    wx.showToast({
-      title,
-      icon: 'none',
+    openLoginPage({
+      redirectUrl: NAVIGATION.planPurchase,
     });
   },
 

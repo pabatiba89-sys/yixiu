@@ -4,6 +4,13 @@ import Mock from './mock/index';
 import createBus from './utils/eventBus';
 import { connectSocket, fetchUnreadNum } from './mock/chat';
 import { navigateBackOrHome } from './utils/auth';
+import request from './api/request';
+import {
+  buildGlobalAppMessageShare,
+  buildGlobalTimelineShare,
+  cacheUserInviteInfo,
+  captureInviteCode,
+} from './utils/invite';
 
 if (config.isMock) {
   Mock();
@@ -25,13 +32,55 @@ const injectPageNavbarBackHandler = () => {
   Page = patchedPage;
 };
 
+const injectPageInviteShareHandler = () => {
+  if (typeof Page !== 'function' || Page.__inviteShareInjected) return;
+
+  const originalPage = Page;
+  const patchedPage = (options = {}) => {
+    const originalOnLoad = options.onLoad;
+    const originalOnShareAppMessage = options.onShareAppMessage;
+    const originalOnShareTimeline = options.onShareTimeline;
+
+    return originalPage({
+      ...options,
+      onLoad(...args) {
+        captureInviteCode(args[0] || {});
+
+        if (typeof originalOnLoad === 'function') return originalOnLoad.apply(this, args);
+        return undefined;
+      },
+      onShareAppMessage(...args) {
+        const share =
+          typeof originalOnShareAppMessage === 'function' ? originalOnShareAppMessage.apply(this, args) : {};
+
+        return buildGlobalAppMessageShare(this, share);
+      },
+      onShareTimeline(...args) {
+        const share = typeof originalOnShareTimeline === 'function' ? originalOnShareTimeline.apply(this, args) : {};
+
+        return buildGlobalTimelineShare(this, share);
+      },
+    });
+  };
+
+  patchedPage.__inviteShareInjected = true;
+  Page = patchedPage;
+};
+
 injectPageNavbarBackHandler();
+injectPageInviteShareHandler();
 
 App({
-  onLaunch() {
+  onLaunch(options = {}) {
+    captureInviteCode(options);
     this.initUpdateManager();
     this.getUnreadNum();
     this.connect();
+    this.refreshInviteProfile();
+  },
+  onShow(options = {}) {
+    captureInviteCode(options);
+    this.refreshInviteProfile();
   },
   globalData: {
     userInfo: null,
@@ -48,6 +97,40 @@ App({
   updateManagerBound: false,
   updatePromptShown: false,
   manualUpdateTimer: null,
+  inviteProfilePromise: null,
+  inviteProfileUpdatedAt: 0,
+
+  refreshInviteProfile() {
+    const token = wx.getStorageSync('access_token');
+    const now = Date.now();
+
+    if (!token) return Promise.resolve(null);
+    if (this.inviteProfilePromise) return this.inviteProfilePromise;
+    if (now - this.inviteProfileUpdatedAt < 5 * 60 * 1000) return Promise.resolve(null);
+
+    this.inviteProfilePromise = request(
+      '/api/agent/profile',
+      'GET',
+      {},
+      {
+        redirectOnUnauthorized: false,
+      },
+    )
+      .then((response = {}) => {
+        const responseData = response.data || response;
+        const profile = responseData.data || responseData;
+
+        cacheUserInviteInfo(profile);
+        this.inviteProfileUpdatedAt = Date.now();
+        return profile;
+      })
+      .catch(() => null)
+      .finally(() => {
+        this.inviteProfilePromise = null;
+      });
+
+    return this.inviteProfilePromise;
+  },
 
   initUpdateManager() {
     if (!wx.getUpdateManager) return null;
@@ -132,9 +215,10 @@ App({
       this.manualUpdateTimer = null;
       wx.hideLoading();
       wx.showToast({
-        title: this.globalData.updateInfo.checked && !this.globalData.updateInfo.hasUpdate
-          ? '当前已是最新版本'
-          : '已检查，若有新版本会自动提示',
+        title:
+          this.globalData.updateInfo.checked && !this.globalData.updateInfo.hasUpdate
+            ? '当前已是最新版本'
+            : '已检查，若有新版本会自动提示',
         icon: 'none',
       });
     }, 900);

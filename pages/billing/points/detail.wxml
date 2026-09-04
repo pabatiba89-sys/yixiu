@@ -1,0 +1,83 @@
+<t-navbar title="流水详情" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="billing-page points-detail">
+  <view wx:if="{{isLoading}}" class="billing-state">
+    <t-icon name="loading" size="54rpx" color="#00a884" />
+    <view class="billing-state__title">详情加载中</view>
+  </view>
+
+  <block wx:elif="{{record}}">
+    <view class="billing-detail-hero billing-detail-hero--{{record.tone}}">
+      <view class="billing-detail-hero__icon">
+        <t-icon
+          name="{{record.tone === 'expense' ? 'arrow-down' : 'arrow-up'}}"
+          size="44rpx"
+          color="{{record.tone === 'expense' ? '#cf4d4d' : record.tone === 'refund' ? '#2477c9' : '#00a884'}}"
+        />
+      </view>
+      <view class="billing-detail-hero__body">
+        <view class="billing-detail-hero__label">{{record.typeName}}</view>
+        <view class="billing-detail-hero__value">{{record.amountText}}</view>
+        <view class="billing-detail-hero__desc">变动后余额 {{record.balanceText}}</view>
+      </view>
+    </view>
+
+    <view class="billing-detail-section">
+      <view class="billing-detail-section__title">流水信息</view>
+      <view class="billing-detail-rows">
+        <view class="billing-detail-row">
+          <text>变动类型</text>
+          <text>{{record.typeName}}</text>
+        </view>
+        <view class="billing-detail-row">
+          <text>用途</text>
+          <text>{{record.resourceName}}</text>
+        </view>
+        <view class="billing-detail-row">
+          <text>来源</text>
+          <text>{{record.sourceName}}</text>
+        </view>
+        <view class="billing-detail-row">
+          <text>变动积分</text>
+          <text>{{record.amountText}}</text>
+        </view>
+        <view class="billing-detail-row">
+          <text>变动后余额</text>
+          <text>{{record.balanceText}}</text>
+        </view>
+        <view class="billing-detail-row">
+          <text>创建时间</text>
+          <text>{{record.createdAt || '-'}}</text>
+        </view>
+        <view class="billing-detail-row" wx:if="{{record.relatedType}}">
+          <text>关联类型</text>
+          <text>{{record.relatedType}}</text>
+        </view>
+        <view class="billing-detail-row" wx:if="{{record.relatedId}}">
+          <text>关联编号</text>
+          <text>{{record.relatedId}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="billing-detail-section">
+      <view class="billing-detail-section__title">说明</view>
+      <view class="billing-detail-note">{{record.remark}}</view>
+    </view>
+
+    <view wx:if="{{record.orderId}}" class="billing-detail-link" bind:tap="openOrderDetail">
+      <view>
+        <view class="billing-detail-link__title">查看关联订单</view>
+        <view class="billing-detail-link__desc">{{record.orderNo || record.orderId}}</view>
+      </view>
+      <t-icon name="chevron-right" size="30rpx" color="#789093" />
+    </view>
+  </block>
+
+  <view wx:else class="billing-state">
+    <t-icon name="info-circle" size="60rpx" color="#8da1a4" />
+    <view class="billing-state__title">{{errorText || '流水记录不存在'}}</view>
+    <view class="billing-state__desc">请返回积分明细后重新进入</view>
+    <t-button wx:if="{{errorText && recordId}}" theme="primary" size="medium" bind:tap="loadRecord">重试</t-button>
+  </view>
+</view>

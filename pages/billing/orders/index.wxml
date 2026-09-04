@@ -1,0 +1,129 @@
+<t-navbar title="订单记录" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="billing-page order-list">
+  <view class="billing-page__header">
+    <view class="billing-page__title">订单记录</view>
+    <view class="billing-page__desc">共 {{total}} 笔订单</view>
+  </view>
+
+  <view class="billing-filter">
+    <view class="billing-filter__search">
+      <t-icon name="search" size="30rpx" color="#7c8d92" />
+      <input
+        class="billing-filter__input"
+        value="{{orderNoInput}}"
+        placeholder="搜索订单号"
+        confirm-type="search"
+        bindinput="onOrderNoInput"
+        bindconfirm="submitSearch"
+      />
+      <view wx:if="{{orderNoInput}}" class="billing-filter__clear" catch:tap="clearSearch">
+        <t-icon name="close-circle-filled" size="28rpx" color="#8da1a4" />
+      </view>
+      <view class="billing-filter__search-button" catch:tap="submitSearch">
+        <t-icon name="search" size="30rpx" color="#ffffff" />
+      </view>
+    </view>
+
+    <view class="billing-filter__label">支付状态</view>
+    <view class="billing-segment">
+      <view
+        wx:for="{{statusOptions}}"
+        wx:key="value"
+        class="billing-segment__item {{status === item.value ? 'billing-segment__item--active' : ''}}"
+        data-value="{{item.value}}"
+        bind:tap="onStatusChange"
+      >
+        {{item.label}}
+      </view>
+    </view>
+
+    <view class="billing-filter__label">支付渠道</view>
+    <scroll-view class="billing-filter__scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="billing-chips">
+        <view
+          wx:for="{{payTypeOptions}}"
+          wx:key="value"
+          class="billing-chips__item {{payType === item.value ? 'billing-chips__item--active' : ''}}"
+          data-value="{{item.value}}"
+          bind:tap="onPayTypeChange"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="billing-filter__label">积分套餐</view>
+    <scroll-view class="billing-filter__scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="billing-chips">
+        <view
+          wx:for="{{planOptions}}"
+          wx:key="value"
+          class="billing-chips__item {{planId === item.value ? 'billing-chips__item--active' : ''}}"
+          data-value="{{item.value}}"
+          bind:tap="onPlanChange"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view wx:if="{{isLoading}}" class="billing-state">
+    <t-icon name="loading" size="54rpx" color="#00a884" />
+    <view class="billing-state__title">订单加载中</view>
+  </view>
+
+  <view wx:elif="{{list.length}}" class="order-list__items">
+    <view
+      wx:for="{{list}}"
+      wx:key="id"
+      class="order-card"
+      hover-class="order-card--hover"
+      data-id="{{item.id}}"
+      bind:tap="openDetail"
+    >
+      <view class="order-card__top">
+        <view class="order-card__identity">
+          <view class="order-card__title">{{item.title}}</view>
+          <view class="order-card__number">{{item.orderNo}}</view>
+        </view>
+        <view class="order-card__status order-card__status--{{item.statusTone}}">{{item.statusName}}</view>
+      </view>
+
+      <view class="order-card__main">
+        <view>
+          <view class="order-card__points">{{item.creditsText}}</view>
+          <view class="order-card__channel">{{item.payTypeName}}</view>
+        </view>
+        <view class="order-card__price">
+          <view>{{item.amountText}}</view>
+          <view wx:if="{{item.originalPriceText}}">{{item.originalPriceText}}</view>
+        </view>
+      </view>
+
+      <view class="order-card__bottom">
+        <view>{{item.createdAt}}</view>
+        <view class="order-card__detail">
+          <text>查看详情</text>
+          <t-icon name="chevron-right" size="28rpx" color="#789093" />
+        </view>
+      </view>
+    </view>
+
+    <view class="billing-list-footer">
+      <block wx:if="{{isLoadingMore}}">
+        <t-icon name="loading" size="30rpx" color="#00a884" />
+        <text>加载中</text>
+      </block>
+      <text wx:elif="{{!hasMore}}">已显示全部订单</text>
+    </view>
+  </view>
+
+  <view wx:else class="billing-state">
+    <t-icon name="file-paste" size="60rpx" color="#8da1a4" />
+    <view class="billing-state__title">{{errorText || '暂无订单记录'}}</view>
+    <view class="billing-state__desc">{{errorText ? '请稍后重试' : '购买积分后，订单会显示在这里'}}</view>
+    <t-button wx:if="{{errorText}}" theme="primary" size="medium" bind:tap="loadOrders">重试</t-button>
+  </view>
+</view>

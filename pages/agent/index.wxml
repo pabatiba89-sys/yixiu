@@ -1,0 +1,275 @@
+<view class="agent">
+  <t-navbar title="邀请有礼" left-arrow delta="{{0}}" bind:go-back="handleBack" />
+
+  <view wx:if="{{loadingProfile && !profile.inviteCode}}" class="agent-state">
+    <view class="agent-state__spinner"></view>
+    <view>正在加载代理账户</view>
+  </view>
+
+  <view wx:elif="{{profileError && !profile.inviteCode}}" class="agent-state agent-state--error">
+    <t-icon name="error-circle" size="64rpx" color="#e44d5e" />
+    <view>{{profileError}}</view>
+    <button bindtap="refreshData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="agent-hero">
+      <view class="agent-hero__glow"></view>
+      <view class="agent-hero__top">
+        <view>
+          <view class="agent-hero__eyebrow">专属邀请码</view>
+          <view class="agent-hero__code">{{profile.inviteCode || '------'}}</view>
+        </view>
+        <view class="agent-hero__rate">
+          <text>{{profile.commissionPercent}}%</text>
+          <text>佣金比例</text>
+        </view>
+      </view>
+      <view class="agent-hero__actions">
+        <button
+          class="agent-button agent-button--light"
+          disabled="{{!profile.inviteCode}}"
+          bindtap="copyInviteCode"
+        >
+          <t-icon name="file-copy" size="30rpx" color="#ddfbf4" />
+          复制邀请码
+        </button>
+        <button
+          class="agent-button agent-button--primary"
+          open-type="share"
+          disabled="{{!profile.inviteCode}}"
+        >
+          <t-icon name="share" size="30rpx" color="#06141d" />
+          邀请好友
+        </button>
+      </view>
+      <view class="agent-hero__note">好友首次注册时填写，或登录后在本页补填</view>
+    </view>
+
+    <view class="agent-summary">
+      <view class="agent-summary__item">
+        <view class="agent-summary__label">冻结余额</view>
+        <view class="agent-summary__value"><text>¥</text>{{profile.frozenBalance}}</view>
+        <view class="agent-summary__desc">待审核佣金</view>
+      </view>
+      <view class="agent-summary__item agent-summary__item--active">
+        <view class="agent-summary__label">可用余额</view>
+        <view class="agent-summary__value"><text>¥</text>{{profile.availableBalance}}</view>
+        <view class="agent-summary__desc">已审核入账</view>
+      </view>
+      <view class="agent-summary__item">
+        <view class="agent-summary__label">累计收益</view>
+        <view class="agent-summary__value"><text>¥</text>{{profile.totalEarned}}</view>
+        <view class="agent-summary__desc">{{profile.currency}}</view>
+      </view>
+    </view>
+
+    <view class="agent-relation">
+      <block wx:if="{{profile.hasInviter}}">
+        <view class="agent-relation__icon">
+          <image
+            wx:if="{{profile.inviter && profile.inviter.avatarUrl}}"
+            src="{{profile.inviter.avatarUrl}}"
+            mode="aspectFill"
+          />
+          <t-icon wx:else name="usergroup" size="34rpx" color="#00a884" />
+        </view>
+        <view class="agent-relation__content">
+          <view class="agent-relation__title">已绑定邀请人</view>
+          <view class="agent-relation__desc">
+            {{profile.inviter ? profile.inviter.nickname : '邀请关系已建立'}}
+            <text wx:if="{{profile.invitedAt !== '--'}}"> · {{profile.invitedAt}}</text>
+          </view>
+        </view>
+        <view class="agent-relation__status">已绑定</view>
+      </block>
+      <block wx:else>
+        <view class="agent-relation__icon">
+          <t-icon name="link" size="34rpx" color="#d99119" />
+        </view>
+        <view class="agent-relation__content">
+          <view class="agent-relation__title">你还未填写邀请人</view>
+          <view class="agent-relation__desc">邀请码只能绑定一次，绑定后不能改绑</view>
+        </view>
+        <button class="agent-relation__action" bindtap="openBindInviteCode">填写</button>
+      </block>
+    </view>
+
+    <view class="agent-metrics">
+      <view>
+        <text>{{profile.invitedCount}}</text>
+        <text>邀请人数</text>
+      </view>
+      <view>
+        <text>{{profile.paidInviteeCount}}</text>
+        <text>付费用户</text>
+      </view>
+      <view>
+        <text>{{profile.commissionPercent}}%</text>
+        <text>当前佣金</text>
+      </view>
+    </view>
+
+    <view class="agent-records">
+      <view class="agent-tabs">
+        <view
+          class="agent-tabs__item {{activeTab === 'invitees' ? 'agent-tabs__item--active' : ''}}"
+          data-tab="invitees"
+          bindtap="switchTab"
+        >
+          直属邀请
+          <text>{{inviteesTotal}}</text>
+        </view>
+        <view
+          class="agent-tabs__item {{activeTab === 'commissions' ? 'agent-tabs__item--active' : ''}}"
+          data-tab="commissions"
+          bindtap="switchTab"
+        >
+          佣金明细
+          <text>{{commissionsTotal}}</text>
+        </view>
+      </view>
+
+      <block wx:if="{{activeTab === 'invitees'}}">
+        <view
+          wx:for="{{invitees}}"
+          wx:key="id"
+          class="agent-list-card"
+        >
+          <view class="agent-avatar">
+            <image wx:if="{{item.avatarUrl}}" src="{{item.avatarUrl}}" mode="aspectFill" />
+            <text wx:else>{{item.avatarText}}</text>
+          </view>
+          <view class="agent-list-card__content">
+            <view class="agent-list-card__title">{{item.nickname}}</view>
+            <view class="agent-list-card__desc">邀请于 {{item.invitedAt}}</view>
+          </view>
+          <view class="agent-list-card__aside">
+            <view class="agent-list-card__money">¥{{item.totalCommissionText}}</view>
+            <view class="agent-list-card__status {{item.hasPaid ? 'agent-list-card__status--paid' : ''}}">
+              {{item.hasPaid ? '已付费' : '未付费'}}
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <block wx:else>
+        <scroll-view class="agent-filters" scroll-x enhanced show-scrollbar="{{false}}">
+          <view class="agent-filters__inner">
+            <view
+              wx:for="{{commissionStatusOptions}}"
+              wx:key="value"
+              class="agent-filter {{commissionStatus === item.value ? 'agent-filter--active' : ''}}"
+              data-status="{{item.value}}"
+              bindtap="selectCommissionStatus"
+            >
+              {{item.label}}
+            </view>
+          </view>
+        </scroll-view>
+
+        <view
+          wx:for="{{commissions}}"
+          wx:key="id"
+          class="commission-card"
+        >
+          <view class="commission-card__head">
+            <view>
+              <view class="commission-card__invitee">{{item.invitee.nickname}}</view>
+              <view class="commission-card__order">订单 {{item.orderNo}}</view>
+            </view>
+            <view class="commission-card__status commission-card__status--{{item.statusClass}}">
+              {{item.statusName}}
+            </view>
+          </view>
+          <view class="commission-card__amount">
+            <view>
+              <text>佣金</text>
+              <text>¥{{item.commissionAmountText}}</text>
+            </view>
+            <view>
+              <text>订单金额</text>
+              <text>¥{{item.baseAmountText}}</text>
+            </view>
+            <view>
+              <text>比例</text>
+              <text>{{item.commissionPercent}}%</text>
+            </view>
+          </view>
+          <view class="commission-card__footer">
+            <text>{{item.payTime}}</text>
+            <text wx:if="{{item.reviewNote}}">{{item.reviewNote}}</text>
+          </view>
+        </view>
+      </block>
+
+      <view
+        wx:if="{{(activeTab === 'invitees' && inviteesError) || (activeTab === 'commissions' && commissionsError)}}"
+        class="agent-list-state agent-list-state--error"
+      >
+        <text>{{activeTab === 'invitees' ? inviteesError : commissionsError}}</text>
+        <button bindtap="retryActiveList">重试</button>
+      </view>
+
+      <view
+        wx:elif="{{activeTab === 'invitees' ? inviteesLoading : commissionsLoading}}"
+        class="agent-list-state"
+      >
+        正在加载
+      </view>
+
+      <view
+        wx:elif="{{activeTab === 'invitees' ? !invitees.length : !commissions.length}}"
+        class="agent-list-state"
+      >
+        <t-icon name="view-list" size="58rpx" color="#9aabaa" />
+        <text>{{activeTab === 'invitees' ? '还没有邀请用户' : '暂无佣金记录'}}</text>
+      </view>
+
+      <button
+        wx:elif="{{activeTab === 'invitees' ? inviteesHasMore : commissionsHasMore}}"
+        class="agent-load-more"
+        bindtap="loadMore"
+      >
+        加载更多
+      </button>
+
+      <view wx:else class="agent-list-state agent-list-state--end">没有更多了</view>
+    </view>
+
+    <view class="agent-rules">
+      <view class="agent-rules__title">佣金说明</view>
+      <view>待审核金额进入冻结余额；审核通过后转入可用余额；拒绝后释放冻结金额。</view>
+      <view>佣金账户以人民币结算，与套餐积分分开计算。</view>
+    </view>
+  </block>
+
+  <view wx:if="{{bindVisible}}" class="agent-modal" catchtap="closeBindInviteCode">
+    <view class="agent-modal__panel" catchtap="preventModalClose">
+      <view class="agent-modal__icon">
+        <t-icon name="link" size="44rpx" color="#00a884" />
+      </view>
+      <view class="agent-modal__title">填写邀请码</view>
+      <view class="agent-modal__desc">邀请码只能绑定一次，绑定后不能修改，也不会追溯此前支付的订单。</view>
+      <input
+        class="agent-modal__input"
+        maxlength="6"
+        placeholder="请输入邀请码"
+        placeholder-class="agent-modal__placeholder"
+        value="{{bindInput}}"
+        bindinput="onBindInput"
+      />
+      <view wx:if="{{bindError}}" class="agent-modal__error">{{bindError}}</view>
+      <view class="agent-modal__actions">
+        <button disabled="{{binding}}" bindtap="closeBindInviteCode">取消</button>
+        <button
+          class="agent-modal__confirm"
+          disabled="{{binding || !bindInput}}"
+          bindtap="submitBindInviteCode"
+        >
+          {{binding ? '绑定中' : '确认绑定'}}
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,137 @@
+<t-navbar title="积分明细" left-arrow delta="{{0}}" bind:go-back="handleNavbarBack" />
+
+<view class="billing-page points-list">
+  <view class="points-summary">
+    <view class="points-summary__balance">
+      <view class="points-summary__label">当前可用积分</view>
+      <view class="points-summary__value">{{summary.remaining}}</view>
+      <view class="points-summary__unit">积分</view>
+    </view>
+    <view class="points-summary__stats">
+      <view class="points-summary__stat">
+        <text>累计发放</text>
+        <text>{{summary.granted}}</text>
+      </view>
+      <view class="points-summary__stat">
+        <text>累计消耗</text>
+        <text>{{summary.consumed}}</text>
+      </view>
+      <view class="points-summary__stat">
+        <text>累计退回</text>
+        <text>{{summary.refunded}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="billing-page__header">
+    <view class="billing-page__title">{{orderId ? '关联积分流水' : '积分明细'}}</view>
+    <view class="billing-page__desc">{{orderId ? '当前仅显示此订单关联记录' : '共 ' + total + ' 条变动记录'}}</view>
+  </view>
+
+  <view wx:if="{{orderId}}" class="points-order-filter">
+    <view class="points-order-filter__content">
+      <t-icon name="link" size="28rpx" color="#00a884" />
+      <view>
+        <view class="points-order-filter__title">已关联订单</view>
+        <view class="points-order-filter__number">{{orderNo || orderId}}</view>
+      </view>
+    </view>
+    <view class="points-order-filter__clear" bind:tap="clearOrderFilter">查看全部</view>
+  </view>
+
+  <view class="billing-filter">
+    <view class="billing-filter__label billing-filter__label--first">变动类型</view>
+    <view class="billing-segment billing-segment--four">
+      <view
+        wx:for="{{typeOptions}}"
+        wx:key="value"
+        class="billing-segment__item {{recordType === item.value ? 'billing-segment__item--active' : ''}}"
+        data-value="{{item.value}}"
+        bind:tap="onTypeChange"
+      >
+        {{item.label}}
+      </view>
+    </view>
+
+    <view class="billing-filter__label">用途</view>
+    <scroll-view class="billing-filter__scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="billing-chips">
+        <view
+          wx:for="{{resourceOptions}}"
+          wx:key="value"
+          class="billing-chips__item {{resourceType === item.value ? 'billing-chips__item--active' : ''}}"
+          data-value="{{item.value}}"
+          bind:tap="onResourceChange"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="billing-filter__label">来源</view>
+    <scroll-view class="billing-filter__scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="billing-chips">
+        <view
+          wx:for="{{sourceOptions}}"
+          wx:key="value"
+          class="billing-chips__item {{source === item.value ? 'billing-chips__item--active' : ''}}"
+          data-value="{{item.value}}"
+          bind:tap="onSourceChange"
+        >
+          {{item.label}}
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view wx:if="{{isLoading}}" class="billing-state">
+    <t-icon name="loading" size="54rpx" color="#00a884" />
+    <view class="billing-state__title">积分流水加载中</view>
+  </view>
+
+  <view wx:elif="{{list.length}}" class="points-list__items">
+    <view
+      wx:for="{{list}}"
+      wx:key="id"
+      class="points-record"
+      hover-class="points-record--hover"
+      data-id="{{item.id}}"
+      bind:tap="openDetail"
+    >
+      <view class="points-record__icon points-record__icon--{{item.tone}}">
+        <t-icon
+          name="{{item.tone === 'expense' ? 'arrow-down' : 'arrow-up'}}"
+          size="30rpx"
+          color="{{item.tone === 'expense' ? '#cf4d4d' : item.tone === 'refund' ? '#2477c9' : '#00a884'}}"
+        />
+      </view>
+      <view class="points-record__body">
+        <view class="points-record__top">
+          <view class="points-record__title">{{item.resourceName}}</view>
+          <view class="points-record__amount points-record__amount--{{item.tone}}">{{item.amountText}}</view>
+        </view>
+        <view class="points-record__remark">{{item.remark}}</view>
+        <view class="points-record__meta">
+          <text>{{item.createdAt}}</text>
+          <text>余额 {{item.balanceText}}</text>
+        </view>
+      </view>
+      <t-icon name="chevron-right" size="26rpx" color="#9aabad" />
+    </view>
+
+    <view class="billing-list-footer">
+      <block wx:if="{{isLoadingMore}}">
+        <t-icon name="loading" size="30rpx" color="#00a884" />
+        <text>加载中</text>
+      </block>
+      <text wx:elif="{{!hasMore}}">已显示全部记录</text>
+    </view>
+  </view>
+
+  <view wx:else class="billing-state">
+    <t-icon name="chart" size="60rpx" color="#8da1a4" />
+    <view class="billing-state__title">{{errorText || '暂无积分流水'}}</view>
+    <view class="billing-state__desc">{{errorText ? '请稍后重试' : '积分发放、消耗和退回记录会显示在这里'}}</view>
+    <t-button wx:if="{{errorText}}" theme="primary" size="medium" bind:tap="loadRecords">重试</t-button>
+  </view>
+</view>

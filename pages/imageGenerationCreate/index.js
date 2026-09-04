@@ -1,6 +1,7 @@
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
+import { isPointsInsufficientMessage } from '~/utils/points';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
 import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
@@ -247,21 +248,35 @@ const getQuotaError = (err = {}) => {
   const data = payload && payload.data && typeof payload.data === 'object' ? payload.data : {};
   const code = Number(payload.code || response.statusCode) || 0;
   const message = getErrorMessage(err, '');
-  const requiredMinimum = Number(data.required_minimum || data.requiredMinimum) || 0;
-  const videoRemaining = Number(data.video_remaining || data.videoRemaining);
-  const hasQuotaData =
-    data.required_minimum !== undefined ||
-    data.requiredMinimum !== undefined ||
-    data.video_remaining !== undefined ||
-    data.videoRemaining !== undefined;
+  const requiredPoints =
+    Number(data.required_points || data.requiredPoints || data.points_required || data.pointsRequired) || 0;
+  const pointsBalance = Number(
+    data.points_balance ||
+      data.pointsBalance ||
+      data.available_points ||
+      data.availablePoints ||
+      data.current_points ||
+      data.currentPoints,
+  );
+  const hasPointsData =
+    data.required_points !== undefined ||
+    data.requiredPoints !== undefined ||
+    data.points_required !== undefined ||
+    data.pointsRequired !== undefined ||
+    data.points_balance !== undefined ||
+    data.pointsBalance !== undefined ||
+    data.available_points !== undefined ||
+    data.availablePoints !== undefined ||
+    data.current_points !== undefined ||
+    data.currentPoints !== undefined;
 
-  if (code !== 403 && !hasQuotaData) return null;
-  if (!hasQuotaData && !/权益|次数|额度|余额/.test(message)) return null;
+  if (code !== 402 && code !== 403 && !hasPointsData && !isPointsInsufficientMessage(message)) return null;
+  if (!hasPointsData && !isPointsInsufficientMessage(message)) return null;
 
   return {
     message,
-    requiredMinimum,
-    videoRemaining: Number.isFinite(videoRemaining) ? videoRemaining : null,
+    requiredPoints,
+    pointsBalance: Number.isFinite(pointsBalance) ? pointsBalance : null,
   };
 };
 
@@ -661,21 +676,21 @@ Page({
     });
   },
 
-  showQuotaPrompt({ message, requiredMinimum, videoRemaining }) {
+  showQuotaPrompt({ message, requiredPoints, pointsBalance }) {
     if (this.quotaModalVisible) return;
 
     const details = [];
 
-    if (videoRemaining !== null) details.push(`当前剩余 ${videoRemaining} 个`);
-    if (requiredMinimum) details.push(`至少需要 ${requiredMinimum} 个视频权益`);
+    if (pointsBalance !== null) details.push(`当前剩余 ${pointsBalance} 积分`);
+    if (requiredPoints) details.push(`本次需要 ${requiredPoints} 积分`);
 
     this.quotaModalVisible = true;
     wx.showModal({
-      title: '视频权益不足',
+      title: '积分不足',
       content: details.length
-        ? `${details.join('，')}。请购买套餐后再继续。`
-        : message || '视频权益不足，请购买套餐后再继续。',
-      confirmText: '去购买',
+        ? `${details.join('，')}。请先购买积分后再继续。`
+        : message || '当前积分不足，请先购买积分后再继续。',
+      confirmText: '购买积分',
       cancelText: '稍后',
       success: (res) => {
         if (!res.confirm) return;

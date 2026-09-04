@@ -181,6 +181,19 @@
     </view>
 
     <view class="mix-video__form">
+      <view class="mix-video__mode-switch">
+        <view
+          wx:for="{{productionModes}}"
+          wx:key="key"
+          class="mix-video__mode-item {{productionType === item.key ? 'is-active' : ''}}"
+          data-type="{{item.key}}"
+          bind:tap="switchProductionType"
+        >
+          <view>{{item.title}}</view>
+          <text>{{item.hint}}</text>
+        </view>
+      </view>
+
       <view class="mix-video__section">
         <view class="mix-video__section-title">基础内容</view>
         <view class="mix-video__field-label">标题</view>
@@ -236,7 +249,7 @@
             bindblur="onScriptBlur"
           />
           <view class="mix-video__script-editor-footer">
-            <text>适合数字人口播或素材混剪</text>
+            <text>{{productionType === 'professional' || productionType === 'materialPackage' ? '可先输入完整文案，再按文案拆分成分镜' : '适合数字人口播或素材混剪'}}</text>
             <text>{{scriptLength}}/2000</text>
           </view>
         </view>
@@ -246,7 +259,7 @@
         <view class="mix-video__section-head">
           <view class="mix-video__section-title">选择配置</view>
           <view
-            wx:if="{{productionType === 'oral'}}"
+            wx:if="{{productionType === 'oral' || productionType === 'professional'}}"
             class="mix-video__preset-trigger"
             bind:tap="openPresetPanel"
           >
@@ -256,7 +269,7 @@
         </view>
         <view class="mix-video__select-list">
           <view
-            wx:if="{{productionType === 'oral'}}"
+            wx:if="{{productionType === 'oral' || productionType === 'professional'}}"
             class="mix-video__select-row"
             hover-class="mix-video__select-row--hover"
             data-type="human"
@@ -387,13 +400,14 @@
 
       <view class="mix-video__section">
         <view class="mix-video__section-head">
-          <view class="mix-video__section-title">素材</view>
+          <view class="mix-video__section-title">{{productionType === 'professional' || productionType === 'materialPackage' ? '文案分镜' : '素材'}}</view>
           <view class="mix-video__section-subtitle">
-            {{materialTotalCount ? '已选择 ' + materialTotalCount + ' 个 · 总时长 ' + totalMaterialDurationText : '图片按 2 秒计，素材总时长不超过 5 分钟'}}
+            {{materialTotalCount ? '已选择 ' + materialTotalCount + ' 个 · 总时长 ' + totalMaterialDurationText : (productionType === 'professional' || productionType === 'materialPackage' ? '分镜需要字幕文本，至少选择 1 个素材' : '图片按 2 秒计，素材总时长不超过 5 分钟')}}
           </view>
         </view>
 
         <view
+          wx:if="{{productionType !== 'professional' && productionType !== 'materialPackage'}}"
           class="mix-video__upload-card mix-video__upload-card--compact"
           hover-class="mix-video__upload-card--hover"
           data-type="material"
@@ -403,7 +417,7 @@
           <view>选择素材</view>
           <text>从素材管理中选择已上传的图片 / 视频</text>
         </view>
-        <view wx:if="{{selectedMaterials.length}}" class="mix-video__materials">
+        <view wx:if="{{productionType !== 'professional' && productionType !== 'materialPackage' && selectedMaterials.length}}" class="mix-video__materials">
           <view wx:for="{{selectedMaterials}}" wx:key="id" class="mix-video__material">
             <view
               class="mix-video__material-thumb"
@@ -448,12 +462,17 @@
           </view>
         </view>
 
-        <view class="mix-video__upload-card" hover-class="mix-video__upload-card--hover" bind:tap="chooseMaterials">
+        <view
+          wx:if="{{productionType !== 'professional' && productionType !== 'materialPackage'}}"
+          class="mix-video__upload-card"
+          hover-class="mix-video__upload-card--hover"
+          bind:tap="chooseMaterials"
+        >
           <t-icon name="upload" size="54rpx" color="#12d6ad" />
           <view>添加图片 / 视频素材</view>
           <text>单个视频不超过 60 秒；总时长不超过 5 分钟</text>
         </view>
-        <view wx:if="{{materials.length}}" class="mix-video__materials">
+        <view wx:if="{{productionType !== 'professional' && productionType !== 'materialPackage' && materials.length}}" class="mix-video__materials">
           <view wx:for="{{materials}}" wx:key="id" class="mix-video__material">
             <view
               class="mix-video__material-thumb"
@@ -498,6 +517,117 @@
               data-index="{{index}}"
               bind:tap="removeMaterial"
             />
+          </view>
+        </view>
+
+        <view wx:if="{{productionType === 'professional' || productionType === 'materialPackage'}}" class="mix-video__scene-builder">
+          <view class="mix-video__scene-toolbar">
+            <t-button icon="edit" size="small" theme="primary" variant="outline" bind:tap="splitScriptToScenes">
+              按文案拆分
+            </t-button>
+            <t-button icon="add" size="small" theme="primary" variant="outline" bind:tap="addScene">
+              新增分镜
+            </t-button>
+            <text>{{sceneCount}} 个分镜 · {{sceneMaterialCount}} 个素材</text>
+          </view>
+
+          <view class="mix-video__scene-list">
+            <view wx:for="{{scenes}}" wx:key="id" class="mix-video__scene-card">
+              <view class="mix-video__scene-head">
+                <view>分镜 {{index + 1}}</view>
+                <t-button
+                  icon="delete"
+                  size="extra-small"
+                  theme="danger"
+                  variant="text"
+                  data-scene-id="{{item.id}}"
+                  bind:tap="removeScene"
+                />
+              </view>
+              <view class="mix-video__field-label mix-video__field-label--scene">字幕文本 <text>必填</text></view>
+              <view class="mix-video__scene-editor">
+                <textarea
+                  class="mix-video__scene-textarea"
+                  maxlength="1000"
+                  cursor-spacing="112"
+                  adjust-position="{{true}}"
+                  show-confirm-bar="{{false}}"
+                  placeholder="单个分镜字幕文本不能少于 3 个字符"
+                  value="{{item.content}}"
+                  focus="{{focusedSceneId === item.id}}"
+                  data-scene-id="{{item.id}}"
+                  bindinput="onSceneInput"
+                />
+              </view>
+              <view class="mix-video__scene-actions">
+                <view
+                  class="mix-video__scene-action"
+                  data-type="material"
+                  data-scene-id="{{item.id}}"
+                  bind:tap="openSelect"
+                >
+                  <t-icon name="folder" size="34rpx" color="#12d6ad" />
+                  <text>从素材库选择</text>
+                </view>
+                <view
+                  class="mix-video__scene-action"
+                  data-scene-id="{{item.id}}"
+                  bind:tap="chooseMaterials"
+                >
+                  <t-icon name="upload" size="34rpx" color="#12d6ad" />
+                  <text>本地上传</text>
+                </view>
+                <view class="mix-video__scene-count">{{item.materials.length || 0}} 个素材</view>
+              </view>
+              <view wx:if="{{item.materials.length}}" class="mix-video__materials mix-video__materials--scene">
+                <view wx:for="{{item.materials}}" wx:for-item="material" wx:for-index="materialIndex" wx:key="id" class="mix-video__material">
+                  <view
+                    class="mix-video__material-thumb"
+                    data-url="{{material.mediaUrl || material.path || material.url || material.previewUrl}}"
+                    data-type="{{material.type}}"
+                    catchtap="previewMedia"
+                  >
+                    <image
+                      wx:if="{{material.previewUrl && material.previewType !== 'video'}}"
+                      src="{{material.previewUrl}}"
+                      mode="aspectFit"
+                      data-url="{{material.mediaUrl || material.path || material.url || material.previewUrl}}"
+                      data-type="{{material.type}}"
+                      catchtap="previewMedia"
+                    />
+                    <video
+                      wx:else
+                      src="{{material.mediaUrl || material.path || material.url || material.previewUrl}}"
+                      object-fit="contain"
+                      show-center-play-btn="{{false}}"
+                      controls="{{false}}"
+                      data-url="{{material.mediaUrl || material.path || material.url || material.previewUrl}}"
+                      data-type="{{material.type}}"
+                      catchtap="previewMedia"
+                    />
+                    <view wx:if="{{material.type === 'video'}}" class="mix-video__material-play">
+                      <t-icon name="play-circle" size="38rpx" color="#fff" />
+                    </view>
+                    <view class="mix-video__material-type">
+                      {{material.uploadStatus === 'success' ? '已上传' : (material.uploadStatus === 'failed' ? '失败' : (material.type === 'image' ? '图片' : '视频'))}}
+                    </view>
+                  </view>
+                  <view class="mix-video__material-body">
+                    <view class="mix-video__material-name">{{material.metaText}}</view>
+                    <view wx:if="{{material.uploadError}}" class="mix-video__material-error">{{material.uploadError}}</view>
+                  </view>
+                  <t-button
+                    icon="delete"
+                    size="extra-small"
+                    theme="danger"
+                    variant="text"
+                    data-scene-id="{{item.id}}"
+                    data-index="{{materialIndex}}"
+                    bind:tap="removeSceneMaterial"
+                  />
+                </view>
+              </view>
+            </view>
           </view>
         </view>
       </view>

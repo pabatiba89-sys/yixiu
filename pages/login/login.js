@@ -1,6 +1,15 @@
 import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { navigateAfterLogin, navigateBackOrMy } from '~/utils/auth';
+import {
+  cacheUserInviteInfo,
+  clearPendingInviteCode,
+  getInviteCodeFromOptions,
+  getPendingInviteCode,
+  hasInviterRelation,
+  normalizeInviteCode,
+  setPendingInviteCode,
+} from '~/utils/invite';
 
 const LOGIN_URL = '/api/user/login';
 const UPDATE_USER_URL = '/api/user/update';
@@ -44,10 +53,50 @@ const decodeOption = (value = '') => {
   }
 };
 
+const getUrlQueryValue = (url = '', keys = []) => {
+  const query = getText(url).split('?')[1] || '';
+  const pairs = query.split('&');
+
+  for (let index = 0; index < pairs.length; index += 1) {
+    const pair = pairs[index].split('=');
+    const key = decodeOption(pair.shift());
+
+    if (keys.indexOf(key) > -1) return decodeOption(pair.join('='));
+  }
+
+  return '';
+};
+
+const getLoginInviteCode = (options = {}, redirectUrl = '') =>
+  normalizeInviteCode(
+    getInviteCodeFromOptions(options) ||
+      getUrlQueryValue(redirectUrl, ['inviteCode', 'invite_code']) ||
+      getPendingInviteCode(),
+  );
+
 const getPayload = (response = {}) => {
   const payload = response.data || response;
 
   return payload.data || payload;
+};
+
+const getErrorMessage = (error = {}, fallback = '登录失败') => {
+  const response = error.data || error;
+  const payload = getPayload(error);
+  const messages = [
+    payload.msg,
+    payload.message,
+    payload.error,
+    payload.detail,
+    response.msg,
+    response.message,
+    response.error,
+    response.detail,
+    error.message,
+    error.errMsg,
+  ];
+
+  return messages.map(getText).find((item) => item && !/^request:ok$/i.test(item)) || fallback;
 };
 
 const formatAvatarUrl = (url) => {
@@ -124,11 +173,15 @@ Page({
     isCheck: false,
     isSubmitting: false,
     redirectUrl: '',
+    inviteCode: '',
   },
 
   onLoad(options = {}) {
+    const redirectUrl = decodeOption(options.redirect);
+
     this.setData({
-      redirectUrl: decodeOption(options.redirect),
+      redirectUrl,
+      inviteCode: getLoginInviteCode(options, redirectUrl),
     });
   },
 
@@ -147,6 +200,12 @@ Page({
   onNicknameChange(e) {
     this.setData({
       nickname: getText(e.detail.value),
+    });
+  },
+
+  onInviteCodeChange(e) {
+    this.setData({
+      inviteCode: normalizeInviteCode(e.detail.value),
     });
   },
 
@@ -172,6 +231,7 @@ Page({
 
   async login() {
     const { avatarUrl, nickname } = this.data;
+    const inviteCode = normalizeInviteCode(this.data.inviteCode || getPendingInviteCode());
 
     if (!avatarUrl && !getText(nickname)) {
       this.showToast('请填写昵称或选择头像');
@@ -189,12 +249,20 @@ Page({
 
     try {
       const code = await wxLogin();
-      const res = await request(LOGIN_URL, 'POST', {
+      const loginPayload = {
         code,
-      });
+      };
+
+      if (getText(nickname)) loginPayload.nickname = getText(nickname);
+
+      if (inviteCode) {
+        setPendingInviteCode(inviteCode);
+        loginPayload.invite_code = inviteCode;
+      }
+      const res = await request(LOGIN_URL, 'POST', loginPayload);
       const loginData = getPayload(res);
       const token = getLoginToken(loginData);
-      const user = getLoginUser(loginData);
+      let user = getLoginUser(loginData);
 
       if (!token) {
         throw new Error('登录接口未返回 token');
@@ -206,15 +274,25 @@ Page({
       let avatar = formatAvatarUrl(user.avatar_url || user.avatarUrl || user.avatar || '');
 
       if (avatarUrl) {
-        const avatarRes = await this.uploadAvatar(avatarUrl);
-        const avatarData = avatarRes.data || avatarRes;
-        avatar = formatAvatarUrl(avatarData.avatar_url || avatarData.avatarUrl || avatarData.url || avatarUrl);
+        const avatarRes = await this.uploadAvatar(avatarUrl).catch(() => null);
+
+        if (avatarRes) {
+          const avatarData = avatarRes.data || avatarRes;
+
+          avatar = formatAvatarUrl(avatarData.avatar_url || avatarData.avatarUrl || avatarData.url || avatar);
+        }
       }
 
       const displayName = getText(nickname) || getText(user.nickname || user.nickName || user.name) || '微信用户';
-      await request(UPDATE_USER_URL, 'POST', {
+      const updateResponse = await request(UPDATE_USER_URL, 'POST', {
         nickname: displayName,
-      });
+      }).catch(() => null);
+
+      if (updateResponse) {
+        const updatedUser = getPayload(updateResponse);
+
+        if (isPlainObject(updatedUser)) user = { ...user, ...updatedUser };
+      }
       const storedUser = {
         ...(isPlainObject(user) ? user : {}),
         nickname: displayName,
@@ -229,15 +307,21 @@ Page({
         ...storedUser,
         user: storedUser,
       });
+      cacheUserInviteInfo(storedUser);
       if (!phoneBound) {
         wx.setStorageSync('pending_phone_bind', true);
       } else {
         wx.removeStorageSync('pending_phone_bind');
         wx.removeStorageSync('pending_phone_bind_error');
       }
-      navigateAfterLogin(this.data.redirectUrl);
+      const hasInviter = hasInviterRelation(user);
+      const inviteBindRedirect =
+        inviteCode && !hasInviter ? `/pages/agent/index?inviteCode=${encodeURIComponent(inviteCode)}` : '';
+
+      if (hasInviter) clearPendingInviteCode();
+      navigateAfterLogin(inviteBindRedirect || this.data.redirectUrl);
     } catch (err) {
-      this.showToast(err.message || '登录失败');
+      this.showToast(getErrorMessage(err));
     } finally {
       this.setData({
         isSubmitting: false,

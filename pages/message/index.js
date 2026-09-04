@@ -627,6 +627,14 @@ Page({
     });
   },
 
+  openHistory() {
+    if (!this.ensureLoggedIn('登录后即可查看文案生成记录。')) return;
+
+    wx.navigateTo({
+      url: '/pages/copywritingHistory/index',
+    });
+  },
+
   createInstructionSet() {
     if (!this.ensureLoggedIn('登录后即可创建自己的专属创作助手。')) return;
 

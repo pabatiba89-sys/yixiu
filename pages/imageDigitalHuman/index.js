@@ -2,12 +2,16 @@ import request from '~/api/request';
 import { buildApiUrl } from '~/config';
 import { requireLogin } from '~/utils/auth';
 import { getAuthVideoId, getAuthVideoLibrary, selectAuthVideo } from '~/utils/authVideo';
+import { getPointsBalance, isPointsInsufficientMessage } from '~/utils/points';
 import { uploadFileWithQiniuFallback } from '~/utils/qiniuUpload';
 import { preloadSubscribeMessageTemplates, requestSubscribeMessageOnce } from '~/utils/subscribeMessage';
 
 const IMAGE_TRAIN_URL = '/api/aihuman/image/train';
 const AUTH_VIDEO_URL = '/api/aihuman/auth-videos';
 const FILE_UPLOAD_URL = buildApiUrl('/api/file/upload');
+const USER_INFO_URL = '/api/user/info';
+const PLAN_PURCHASE_PATH = '/pages/planPurchase/index';
+const IMAGE_HUMAN_POINT_COST = 200;
 const IMAGE_DIGITAL_HUMAN_SELECTION_KEY = 'image_digital_human_selection';
 const MAX_VIDEO_DURATION = 120;
 const VIDEO_PICKER_MAX_DURATION = 60;
@@ -695,9 +699,59 @@ Page({
     return true;
   },
 
+  async getCurrentPointsBalance() {
+    const localInfo = wx.getStorageSync('user_info') || {};
+    const localPoints = getPointsBalance(localInfo);
+
+    try {
+      const response = await request(USER_INFO_URL, 'GET');
+      const payload = getPayload(response) || {};
+      const remotePoints = getPointsBalance(payload);
+
+      wx.setStorageSync('user_info', {
+        ...localInfo,
+        ...payload,
+      });
+      return remotePoints === null ? localPoints : remotePoints;
+    } catch (err) {
+      return localPoints;
+    }
+  },
+
+  async ensureTrainingPoints() {
+    const points = await this.getCurrentPointsBalance();
+
+    if (points === null || points >= IMAGE_HUMAN_POINT_COST) return true;
+
+    this.showPointsPurchasePrompt(points);
+    return false;
+  },
+
+  showPointsPurchasePrompt(points = null) {
+    const content =
+      points === null
+        ? '当前积分不足，请先购买积分后再继续。'
+        : `当前剩余 ${points} 积分，本次需要 ${IMAGE_HUMAN_POINT_COST} 积分。请先购买积分后再继续。`;
+
+    wx.showModal({
+      title: '积分不足',
+      content,
+      confirmText: '购买积分',
+      cancelText: '稍后',
+      success: (res) => {
+        if (!res.confirm) return;
+
+        wx.navigateTo({
+          url: PLAN_PURCHASE_PATH,
+        });
+      },
+    });
+  },
+
   async submitTraining() {
     if (this.data.isSubmitting || !this.validateForm()) return;
     await this.requestMessageSubscribe();
+    if (!(await this.ensureTrainingPoints())) return;
 
     this.setData({
       isSubmitting: true,
@@ -761,7 +815,13 @@ Page({
       this.setData({
         isSubmitting: false,
       });
-      this.showToast(getErrorMessage(err, '提交图生数字人失败'));
+      const message = getErrorMessage(err, '提交图生数字人失败');
+
+      if (isPointsInsufficientMessage(message)) {
+        this.showPointsPurchasePrompt();
+      } else {
+        this.showToast(message);
+      }
     }
   },
 
